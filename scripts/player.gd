@@ -444,8 +444,10 @@ func _feel(dt: float, w: Dictionary) -> void:
 	var a := cyc / 0.055
 	var back := clampf(a, 0, 1) - clampf(a - 1.0, 0, 1)
 	if weapon == "M24": back = smoothstep(0.35, 0.55, cyc) - smoothstep(0.7, 0.95, cyc); view.rotation.z += back * 0.1 * (1.0 - aim)
+	if weapon == "M1014": back = smoothstep(0.05, 0.14, cyc) - smoothstep(0.15, 0.27, cyc) # pumped by the left hand
 	if w.mag > 0 and mag.get(weapon, 1) <= 0 and w.slot == 1 and reload <= 0: back = clampf(a, 0, 1) # locks open when empty
 	slide_mi.position.z = far * back
+	if weapon == "M1014" and reload <= 0: left.position.z = far * back
 	if blaze.visible and cyc > 0.035: blaze.visible = false
 
 func _blaze(k: float) -> void:

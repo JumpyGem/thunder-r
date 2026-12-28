@@ -56,6 +56,7 @@ func _ready_for(k: String) -> bool:
 	if p.size() < 4: return true
 	var ok := true
 	for part in ["body", "mag", "slide"]:
+		if Gunsmith.real(p[0], part): continue
 		var g := Gunsmith._key(p[0], int(p[1]), part, p[2], p[3] == "true")
 		if not Gunsmith.cache.has(g) and not Gunsmith.ready_made.has(g): ok = false
 	if not ok and not asked.has("job " + k): asked["job " + k] = true; Gunsmith.prepare([[p[0], p[2], p[3] == "true"]], int(p[1]))
