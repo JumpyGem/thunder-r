@@ -17,6 +17,7 @@ var tall_windows: Array = []  # {rect, sill}
 var doors: Array = []         # {pos, yaw, w}
 var points: Array = []        # {kind, pos}
 var lights: Array = []
+var plants: Array = []        # places of real trees
 var signs: Array = []         # {t, pos, s, c}: words on the front
 var size := Vector2.ZERO
 var ceiling := 3.0

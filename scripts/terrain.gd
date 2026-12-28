@@ -25,43 +25,37 @@ func _ready() -> void:
 		for x in N + 2:
 			var i := z * (N + 3) + x
 			tris.append_array([i, i + 1, i + N + 4, i, i + N + 4, i + N + 3])
-	var sh := Shader.new()
-	sh.code = """shader_type spatial;
-varying vec3 vp;
-void vertex(){ vp = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment(){
-	NORMAL = normalize(cross(dFdy(vp), dFdx(vp)));
-	if (dot(NORMAL, normalize(-vp)) < 0.0) NORMAL = -NORMAL;
-	ALBEDO = pow(COLOR.rgb, vec3(1.7)); ROUGHNESS = 0.95; SPECULAR = 0.1;
-}"""
-	shader_mat = ShaderMaterial.new()
-	shader_mat.shader = sh
+	shader_mat = Look.mat("ground")
 	if tree_meshes.is_empty(): _trees()
 
+const PLANTS := ["pine", "oak", "bush", "rock", "dead", "reeds", "spire", "heather"]
+static var cards := {}    # flat pictures of the big trees for far away
+## The plants are modelled by art/blender/trees.py.
 static func _trees() -> void:
-	var mk := func(fn: Callable) -> void:
-		var k := Kit.new()
-		fn.call(k)
-		tree_meshes.append(k.mesh())
-	mk.call(func(k):  # 0 pine
-		k.cyl(Vector3(0, 1.4, 0), 0.24, 2.8, Color("5a4230"), Vector3.UP, 6, 0.18)
-		for i in 3: k.cyl(Vector3(0, 3.1 + i * 2.0, 0), 2.3 - i * 0.6, 3.0, Color("2f4f33").lightened(i * 0.05), Vector3.UP, 7, 0.05 if i == 2 else 0.5))
-	mk.call(func(k):  # 1 oak
-		k.cyl(Vector3(0, 1.7, 0), 0.34, 3.4, Color("5b4633"), Vector3.UP, 6, 0.24)
-		for q in [[Vector3(0, 5.2, 0), 2.4], [Vector3(1.5, 4.4, 0.6), 1.6], [Vector3(-1.4, 4.6, -0.5), 1.7]]:
-			k.cyl(q[0] - Vector3(0, q[1] * 0.4, 0), q[1] * 0.72, q[1] * 0.8, Color("47703a"), Vector3.UP, 7, q[1]); k.cyl(q[0] + Vector3(0, q[1] * 0.4, 0), q[1], q[1] * 0.8, Color("547f42"), Vector3.UP, 7, q[1] * 0.4))
-	mk.call(func(k):  # 2 bush
-		k.cyl(Vector3(0, 0.35, 0), 0.6, 0.7, Color("56753c"), Vector3.UP, 6, 0.8); k.cyl(Vector3(0, 0.9, 0), 0.8, 0.45, Color("628444"), Vector3.UP, 6, 0.3))
-	mk.call(func(k):  # 3 rock
-		k.taper(Vector3(0, 0.5, 0), Vector3(1.8, 1.3, 1.4), Vector2(0.55, 0.6), Color("85837a")))
-	mk.call(func(k):  # 4 dead tree
-		k.cyl(Vector3(0, 2.4, 0), 0.22, 4.8, Color("55493e"), Vector3.UP, 5, 0.06); k.cyl(Vector3(0.6, 3.2, 0), 0.09, 1.6, Color("55493e"), Vector3(0.8, 0.6, 0).normalized(), 4, 0.03))
-	mk.call(func(k):  # 5 reeds
-		for i in 7: k.cyl(Vector3(sin(i * 2.4) * 0.5, 0.8, cos(i * 1.7) * 0.5), 0.035, 1.6 + 0.2 * (i % 3), Color("8f9450"), Vector3.UP, 3, 0.02))
-	mk.call(func(k):  # 6 cactus-like scrub / red rock spire
-		k.taper(Vector3(0, 2.0, 0), Vector3(2.6, 4.6, 2.2), Vector2(0.6, 0.6), Color("b0744a")); k.taper(Vector3(0, 4.7, 0), Vector3(2.2, 0.9, 1.9), Vector2(0.8, 0.8), Color("c28a5a")))
-	mk.call(func(k):  # 7 heather
-		k.cyl(Vector3(0, 0.22, 0), 0.6, 0.45, Color("7f6a84"), Vector3.UP, 6, 0.35))
+	var s: Node = load("res://assets/world/plants.glb").instantiate(); var got := {}
+	for m: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false): got[str(m.name)] = m.mesh
+	s.free()
+	for n in PLANTS:
+		var m: ArrayMesh = got[n]
+		for i in m.get_surface_count(): m.surface_set_material(i, _bark_or_leaf(n, i))
+		tree_meshes.append(m)
+	for e in [[0, "pine", 10.8, TINT.needle], [1, "oak", 10.6, TINT.leaf]]:
+		var c := ArrayMesh.new()
+		for q in 2:
+			var b := Basis(Vector3.UP, q * PI / 2 + 0.3 + PI / 2); var r: float = e[2] / 2.0; var a := []; a.resize(Mesh.ARRAY_MAX); var x := b.x; var nn := b.z
+			a[Mesh.ARRAY_VERTEX] = PackedVector3Array([-x * r + Vector3(0, e[2] - 0.05, 0), x * r + Vector3(0, e[2] - 0.05, 0), x * r - Vector3(0, 0.05, 0), -x * r - Vector3(0, 0.05, 0)]); a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+			a[Mesh.ARRAY_NORMAL] = PackedVector3Array([nn, nn, nn, nn]); var tg := PackedFloat32Array(); for i in 4: tg.append_array([x.x, x.y, x.z, 1.0])
+			a[Mesh.ARRAY_TANGENT] = tg; a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3]); c.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			c.surface_set_material(q, Look.mat("card", {"tex": Look.pic("%s%d_col.png" % [e[1], q]), "nor": Look.pic("%s%d_nor.png" % [e[1], q]), "young": e[3][0], "old": e[3][1]}, e[1] + str(q)))
+		cards[e[0]] = c
+
+const TINT := {"needle": [Vector3(0.95, 1.05, 0.85), Vector3(1.35, 1.30, 0.95)], "leaf": [Vector3(0.50, 0.60, 0.46), Vector3(0.82, 0.76, 0.42)]}
+static func _bark_or_leaf(n: String, i: int) -> Material:
+	if n in ["reeds", "heather"]: return Look.mat("blade")
+	if n in ["rock", "spire"]: return Look.mat("stone", {"tint": Vector3(1.1, 1.1, 1.1)}, "rock")
+	if i == 0: return Look.mat("stone", {"layer": Look.BARK, "mapped": true, "tint": Vector3(0.75, 0.78, 0.80)}, "bark")
+	var k := "needle" if n == "pine" else "leaf"
+	return Look.mat("leaf", {"tex": Look.pic(k + "_col.png"), "nor": Look.pic(k + "_nor.png"), "young": TINT[k][0], "old": TINT[k][1]}, k)
 
 func _process(dt: float) -> void:
 	timer -= dt
@@ -165,6 +159,7 @@ func _build(k: Vector3i) -> void:
 	var M := N + 3
 	var V := PackedVector3Array(); V.resize(M * M)
 	var C := PackedColorArray(); C.resize(M * M)
+	var NN := PackedVector3Array(); NN.resize(M * M); var U1 := PackedVector2Array(); U1.resize(M * M); var U2 := PackedVector2Array(); U2.resize(M * M)
 	var sm: Array[Vector4] = []; sm.resize(M * M)
 	var wt: Array[PackedFloat32Array] = []; wt.resize(M * M)
 	for z in range(1, M - 1):
@@ -182,6 +177,11 @@ func _build(k: Vector3i) -> void:
 			V[z * M + x] = Vector3(ix * q, a.x - (q * 2.0 if skirt else 0.0) - (0.13 if a.y < -0.6 and a.w < 0 else 0.0), iz * q)
 			var ax: Vector4 = sm[i0 + 1] if ix < N else sm[i0 - 1]
 			var az: Vector4 = sm[i0 + M] if iz < N else sm[i0 - M]
+			var bx: Vector4 = sm[i0 - 1] if ix > 0 else a; var bz: Vector4 = sm[i0 - M] if iz > 0 else a
+			var cx: Vector4 = ax if ix < N else a; var cz: Vector4 = az if iz < N else a
+			NN[z * M + x] = Vector3(-(cx.x - bx.x) / (q * (int(ix > 0) + int(ix < N))), 1.0, -(cz.x - bz.x) / (q * (int(iz > 0) + int(iz < N)))).normalized()
+			var ww := wt[i0]; U1[z * M + x] = Vector2(ww[0] * 0.9 + ww[4] * 0.5 if a.w < 0 else 0.0, clampf(ww[1] * 1.1 + (0.8 if a.x < 1.2 else 0.0), 0.0, 1.0))
+			U2[z * M + x] = Vector2(1.0 if a.y < 1.4 and a.z == W.R_DIRT else 0.0, 1.0 - smoothstep(0.6, 3.0, a.y) if a.z != W.R_DIRT else 0.0)
 			if not skirt: C[z * M + x] = W.color(o + Vector2(ix, iz) * q, a, maxf(absf(ax.x - a.x), absf(az.x - a.x)) / q, wt[i0])
 	for i in M: # the skirts take the colour of the edge
 		C[i] = C[clampi(i, 1, M - 2) + M]; C[(M - 1) * M + i] = C[(M - 2) * M + clampi(i, 1, M - 2)]
@@ -207,7 +207,7 @@ func _build(k: Vector3i) -> void:
 					var sc: float = x.basis.x.length()
 					stand.append([x.origin + Vector3(0, (2.5 if t != 3 else 0.2) * sc, 0), (0.3 if t in [0, 1, 4] else 0.8) * sc, (5.0 if t != 3 else 2.0) * sc])
 	lock.lock()
-	done.append({"k": k, "V": V, "C": C, "I": tris, "f": faces, "t": trees, "p": stand})
+	done.append({"k": k, "V": V, "C": C, "N": NN, "U1": U1, "U2": U2, "I": tris, "f": faces, "t": trees, "p": stand})
 	lock.unlock()
 
 func _scatter(o: Vector2, s: float) -> Array:
@@ -288,7 +288,7 @@ func _ground(root: Node3D, d: Dictionary) -> void:
 	var m := ArrayMesh.new()
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = d.V; a[Mesh.ARRAY_COLOR] = d.C; a[Mesh.ARRAY_INDEX] = d.I
+	a[Mesh.ARRAY_VERTEX] = d.V; a[Mesh.ARRAY_COLOR] = d.C; a[Mesh.ARRAY_NORMAL] = d.N; a[Mesh.ARRAY_TEX_UV] = d.U1; a[Mesh.ARRAY_TEX_UV2] = d.U2; a[Mesh.ARRAY_INDEX] = d.I
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	m.surface_set_material(0, shader_mat)
 	var mi := MeshInstance3D.new()

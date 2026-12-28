@@ -1140,6 +1140,7 @@ func _settings() -> void:
 	var ps := HSlider.new(); ps.min_value = 0.4; ps.max_value = 2.0; ps.step = 0.05; ps.value = Pad.speed; ps.custom_minimum_size.x = 260; ps.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ps.value_changed.connect(func(v): Pad.speed = v); label("Stick speed", hp, 16); hp.add_child(ps)
 	var p1 := CheckButton.new(); p1.text = "Controller: pull the stick back to climb"; p1.button_pressed = Pad.flip; p1.toggled.connect(func(v): Pad.flip = v); body.add_child(p1)
 	var p2 := CheckButton.new(); p2.text = "Controller rumble"; p2.button_pressed = Pad.rumble; p2.toggled.connect(func(v): Pad.rumble = v); body.add_child(p2)
+	var gq := row(); label("Graphics", gq); options(Look.NAMES, Look.quality, func(i): Look.set_quality(i, main), gq)
 	var h2 := row(); label("Sound and keys", h2); button("Volumes", open.bind("Sound"), h2); button("What every key does", open.bind("Controls"), h2)
 	var c := CheckButton.new(); c.text = "Open microphone (no need to hold V)"; c.button_pressed = main.voice.open_mic; c.toggled.connect(func(v): main.voice.open_mic = v); body.add_child(c)
 	var devs := AudioServer.get_input_device_list()

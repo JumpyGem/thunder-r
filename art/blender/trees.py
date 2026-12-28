@@ -55,7 +55,7 @@ def rnd(a, b): return R.uniform(a, b)
 col0, nor0 = emit("col0"), emit("nor0", normal=True)
 V, F, C = [], [], []; brown = (.10, .070, .045) # broad leaves on a spray of twigs
 for i in range(17):
-    a = 2 * pi * i / 17 + rnd(-.15, .15); L = rnd(.26, .43); tip = Vector((math.cos(a) * L, math.sin(a) * L, rnd(-.05, .12))); stick(V, F, C, Vector((0, 0, 0)), tip, .007, .003, brown)
+    a = 2 * pi * i / 17 + rnd(-.15, .15); L = rnd(.26, .43); tip = Vector((math.cos(a) * L, math.sin(a) * L, rnd(-.05, .12))); stick(V, F, C, Vector((0, 0, 0)), tip, .004, .002, brown)
     for j in range(13):
         t = rnd(.25, 1.0); p = tip * t; da = a + rnd(-1.25, 1.25); g = rnd(.55, 1.15); yel = rnd(0, .35); leaf(V, F, C, p + Vector((0, 0, rnd(-.02, .06))), Vector((math.cos(da), math.sin(da), rnd(-.2, .5))), Vector((rnd(-.5, .5), rnd(-.5, .5), 1)), rnd(.085, .13), rnd(.050, .072), (.115 * g + .06 * yel, .195 * g + .03 * yel, .045 * g))
 o = mesh("leafpic", V, F, C, mats=[col0]); shoot(o, "leaf", (0, 0, 3), (0, 0, 0), 1.0, 1024, 1024, {"col": [col0], "nor": [nor0]}); bpy.data.objects.remove(o)
@@ -110,16 +110,16 @@ while z < H - .25:
     z += .30 + .32 * (1 - t); i += 1
 p.card(Vector((0, 0, H - .6)), Vector((0, 0, 1)), Vector((0, 1, 0)), .5, .9, 1, (1, 1, 1), None, 0, True); made["pine"] = p.done("pine", ("bark", "needle"))
 p = Plant() # 1 broad-leaved tree
-tr = [Vector((0, 0, -.3)), Vector((0, 0, .15)), Vector((.06, .02, 1.3)), Vector((.02, .1, 2.6)), Vector((.05, 0, 3.6))]; p.limb(tr, [.52, .36, .27, .23, .17], n=11)
-blobs = [(Vector((0, 0, 5.6)), 2.0)]
-for k in range(6):
-    a = 2 * pi * k / 6 + rnd(-.3, .3); d = Vector((math.cos(a), math.sin(a), rnd(.55, 1.0))); P = wander(tr[3 + (k % 2)], d, rnd(1.9, 2.5), 4, .22, .06); p.limb(P, [.13, .10, .075, .05, .025], n=6); blobs.append((P[-1] + Vector((0, 0, .25)), rnd(1.15, 1.55)))
+tr = [Vector((0, 0, -.3)), Vector((0, 0, .15)), Vector((.06, .02, 1.3)), Vector((.02, .1, 2.6)), Vector((.05, 0, 3.9))]; p.limb(tr, [.52, .36, .27, .23, .17], n=11)
+blobs = [(Vector((.2, -.1, 7.6)), 1.75), (Vector((-.5, .4, 6.2)), 1.8)]
+for k in range(10):
+    a = 2 * pi * k / 5 + rnd(-.3, .3); d = Vector((math.cos(a), math.sin(a), rnd(.25, .6) if k < 5 else rnd(.9, 1.6))); P = wander(tr[3 + (k % 2)], d, rnd(2.5, 3.3), 4, .22, .06); p.limb(P, [.13, .10, .075, .05, .025], n=6); blobs.append((P[-1] + Vector((0, 0, .25)), rnd(.95, 1.5)))
     for q in (2, 3): e = wander(P[q], d + Vector((rnd(-1, 1), rnd(-1, 1), .5)), 1.0, 2, .3); p.limb(e, [.045, .03, .012], n=5)
-cen = Vector((0, 0, 4.4))
+cen = Vector((0, 0, 4.8))
 for c, r in blobs:
-    for j in range(int(34 * r)):
-        v = Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1) + .15)).normalized(); q = c + Vector((v.x, v.y, v.z * .82)) * r * rnd(.62, 1.0); lo = max(0, min(1, (q.z - 3.0) / 4)); g = rnd(.75, 1.15) * (.62 + .45 * lo); t = Vector((rnd(-1, 1), rnd(-1, 1), rnd(-.6, .6)))
-        p.card(q, (v.cross(t)).normalized() + v * rnd(-.4, .4), v + Vector((rnd(-.7, .7), rnd(-.7, .7), rnd(-.2, .6))), rnd(1.15, 1.65), rnd(1.15, 1.65), 1, (g * rnd(.9, 1.2), g, g * .8), cen)
+    for j in range(int(50 * r)):
+        v = Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1) + .15)).normalized(); q = c + Vector((v.x, v.y, v.z * .82)) * r * rnd(.62, 1.0); lo = max(0, min(1, (q.z - 3.0) / 5)); g = rnd(.75, 1.15) * (.62 + .45 * lo); t = Vector((rnd(-1, 1), rnd(-1, 1), rnd(-.6, .6)))
+        p.card(q, (v.cross(t)).normalized() + v * rnd(-.4, .4), v + Vector((rnd(-.7, .7), rnd(-.7, .7), rnd(-.2, .6))), rnd(.75, 1.15), rnd(.75, 1.15), 1, (g * rnd(.9, 1.2), g, g * .8), cen)
 made["oak"] = p.done("oak", ("bark", "leaf"))
 p = Plant() # 2 bush
 for k in range(6): a = k * 1.05; p.limb(wander(Vector((0, 0, -.05)), Vector((math.cos(a), math.sin(a), 1.4)), .8, 3, .2), [.03, .022, .015, .006], n=5)
@@ -161,7 +161,7 @@ for k, o in made.items(): print("PLANT", k, sum(len(q.vertices) - 2 for q in o.d
 bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in made.values()]
 bpy.ops.export_scene.gltf(filepath=f"{out}/plants.glb", use_selection=True, export_yup=True, export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_materials="EXPORT")
 # ---------------------------------------------------------------- flat pictures for far away
-for k, tex, sc in (("pine", "needle", 10.8), ("oak", "leaf", 8.8)):
+for k, tex, sc in (("pine", "needle", 10.8), ("oak", "leaf", 10.6)):
     for i in range(2):
         a = i * pi / 2 + .3; mats = {"col": [emit("a", im["bark"]), emit("b", im[tex])], "nor": [emit("c", None, True), emit("d", im[tex], True)]}
         shoot(made[k], f"{k}{i}", (math.cos(a) * 30, math.sin(a) * 30, sc / 2 - .05), (0, 0, sc / 2 - .05), sc, 512, 512, mats)

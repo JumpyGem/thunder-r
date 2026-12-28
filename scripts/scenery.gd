@@ -15,13 +15,18 @@ var pace := 0.0          # how fast the viewer travels, so fast aircraft load fu
 var hurry := false       # behind the loading screen there is nothing to keep smooth
 static var door_mesh := {}
 var env: Environment
-var sky: ProceduralSkyMaterial
+var sky: ShaderMaterial
+var grass: Grass
+var drift := Vector2.ZERO   # how far the wind has carried the clouds
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var water: MeshInstance3D
 var rain: CPUParticles3D
 var flash := 0.0
 var wet := 0.0
+var cloudy := -1.0
+var sky_t := 1.0
+var was_in := false
 var doors: Array = []   # {node, pos, site}
 var lamps: Array = []
 var cut := {}   # a base with no power
@@ -34,17 +39,23 @@ func _ready() -> void:
 			road_chunks.append([ri, i, mini(i + 14, n)])
 			i += 14
 	env = Environment.new()
-	sky = ProceduralSkyMaterial.new()
-	sky.sky_curve = 0.12
+	sky = Look.sky_material()
 	var s := Sky.new()
 	s.sky_material = sky
 	s.radiance_size = Sky.RADIANCE_SIZE_128
+	s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.background_mode = Environment.BG_SKY
 	env.sky = s
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 0.95; env.tonemap_white = 8.0
 	env.fog_enabled = true
-	env.fog_sky_affect = 0.0
+	env.fog_sky_affect = 0.0; env.fog_sun_scatter = 0.15; env.fog_aerial_perspective = 0.4
+	env.ssao_radius = 1.2; env.ssao_intensity = 2.4; env.ssil_intensity = 0.8; env.ssr_max_steps = 64; env.ssr_fade_in = 0.1
+	env.glow_intensity = 0.5; env.glow_bloom = 0.03; env.glow_hdr_threshold = 2.2; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.volumetric_fog_density = 0.0025; env.volumetric_fog_albedo = Color(0.9, 0.92, 0.95); env.volumetric_fog_anisotropy = 0.6; env.volumetric_fog_length = 90.0; env.volumetric_fog_ambient_inject = 0.3; env.volumetric_fog_sky_affect = 0.0
+	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.05
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -52,7 +63,8 @@ func _ready() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 160.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.shadow_bias = 0.05
+	sun.shadow_bias = 0.03; sun.shadow_normal_bias = 1.0; sun.light_angular_distance = 0.5
+	sun.directional_shadow_split_1 = 0.06; sun.directional_shadow_split_2 = 0.18; sun.directional_shadow_split_3 = 0.45; sun.directional_shadow_blend_splits = true
 	add_child(sun)
 	moon = DirectionalLight3D.new()
 	moon.light_color = Color("9fb6e0")
@@ -63,15 +75,10 @@ func _ready() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(9600, 9600)
 	water.mesh = pm
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.17, 0.36, 0.42, 0.86)
-	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wm.roughness = 0.12
-	wm.metallic = 0.3
-	water.material_override = wm
+	water.material_override = Look.mat("water"); water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 	rain = CPUParticles3D.new()
-	rain.amount = 900
+	rain.amount = 1800
 	rain.lifetime = 0.8
 	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	rain.emission_box_extents = Vector3(18, 1, 18)
@@ -80,7 +87,7 @@ func _ready() -> void:
 	rain.initial_velocity_min = 22
 	rain.initial_velocity_max = 26
 	var rm := BoxMesh.new()
-	rm.size = Vector3(0.012, 0.45, 0.012)
+	rm.size = Vector3(0.006, 0.5, 0.006)
 	var rmat := StandardMaterial3D.new()
 	rmat.albedo_color = Color(0.7, 0.78, 0.86, 0.4)
 	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -89,33 +96,47 @@ func _ready() -> void:
 	rain.mesh = rm
 	rain.emitting = false
 	add_child(rain)
+	grass = Grass.new(); add_child(grass)
+	Look.apply(get_viewport(), self)
 
 ## hour 0..24, weather 0 clear, 1 cloudy, 2 rain, 3 storm, 4 fog
 func set_sky(hour: float, weather: int, dt: float, indoors: bool) -> void:
+	# clouds and rain move all the time; light and colours change slowly, so ten times a second is enough
+	sky_t += dt; drift += Vector2(9.0, 4.0) * minf(dt, 0.1) * (1.0 + wet)
+	sky.set_shader_parameter("wind", drift); sky.set_shader_parameter("eye", Vector2(focus.x, focus.z)); sky.set_shader_parameter("tick", float(Engine.get_frames_drawn() % 64) if Look.quality > 0 else 0.0)
+	rain.global_position = focus + Vector3(0, 13, 0); grass.focus = focus
+	if sky_t < 0.1 and flash <= 0.0 and indoors == was_in: return
+	dt = sky_t; sky_t = 0.0; was_in = indoors
 	var a := (hour - 6.0) / 12.0 * PI
 	var el := sin(a)
 	sun.rotation = Vector3(-asin(clampf(el, -1, 1) * 0.92), -PI / 2 + (hour - 12.0) * 0.12, 0)
 	var day := smoothstep(-0.12, 0.25, el)
 	var dusk := clampf(1.0 - absf(el) * 3.5, 0, 1)
 	wet = move_toward(wet, 1.0 if weather in [2, 3] else (0.6 if weather == 1 else (0.75 if weather == 4 else 0.0)), dt * 0.1)
-	sun.light_energy = 1.0 * smoothstep(-0.02, 0.2, el) * (1.0 - wet * 0.72)
-	sun.light_color = Color("fff3e0").lerp(Color("ff9d5c"), dusk)
+	sun.light_energy = 3.4 * smoothstep(-0.02, 0.22, el) * (1.0 - smoothstep(0.45, 1.0, wet) * 0.93)
+	sun.light_color = Color(1.0, 0.93, 0.83).lerp(Color(1.0, 0.64, 0.38), dusk)
 	sun.visible = el > -0.03
-	moon.light_energy = 0.16 * (1.0 - day) * (1.0 - wet * 0.6)
+	moon.light_energy = 0.42 * (1.0 - day) * (1.0 - wet * 0.6)
 	moon.visible = day < 0.9
-	var top := Color("070b18").lerp(Color("3d77b8"), day).lerp(Color("5a6169") * maxf(day, 0.12), wet * 0.85)
-	var hor := Color("141c2c").lerp(Color("b9d0dd"), day).lerp(Color("e8935a"), dusk * 0.55 * (1 - wet)).lerp(Color("8d959b") * maxf(day, 0.12), wet * 0.85)
 	if weather == 3 and randf() < dt * 0.09: flash = 1.0
 	flash = move_toward(flash, 0.0, dt * 4.0)
-	hor = hor.lerp(Color.WHITE, flash * 0.6)
-	sky.sky_top_color = top; sky.sky_horizon_color = hor; sky.ground_horizon_color = hor; sky.ground_bottom_color = hor.darkened(0.3)
-	env.ambient_light_color = Color("6a7da8").lerp(Color("c5d3e0"), day)
-	env.ambient_light_energy = lerpf(0.5, 0.85, maxf(day, dusk * 0.8)) + flash
-	env.fog_light_color = hor
-	env.fog_density = 0.00022 + (0.0007 if weather == 2 else (0.0013 if weather == 3 else (0.011 if weather == 4 else 0.0))) * wet
+	# the sky: colours are brightnesses of light, not paint
+	var up := Vector3(0.0015, 0.003, 0.008).lerp(Vector3(0.075, 0.175, 0.40), day); var hor := Vector3(0.006, 0.010, 0.020).lerp(Vector3(0.42, 0.54, 0.68), day)
+	var warm := dusk * smoothstep(-0.25, 0.0, el) * (1.0 - wet); hor = hor.lerp(Vector3(0.80, 0.40, 0.20) * maxf(day, 0.25), warm * 0.75); up = up.lerp(Vector3(0.10, 0.14, 0.27) * maxf(day, 0.1), warm * 0.6)
+	var dull := maxf(day, 0.012); up = up.lerp(Vector3(0.26, 0.29, 0.33) * dull, wet * 0.8); hor = hor.lerp(Vector3(0.40, 0.43, 0.46) * dull, wet * 0.8)
+	var by_sun := el > -0.06; var to: Vector3 = (sun if by_sun else moon).basis.z; if by_sun and to.y < 0.03: to = Vector3(to.x, 0.03, to.z).normalized()
+	var lit := (Vector3(1.0, 0.86, 0.68).lerp(Vector3(1.0, 0.42, 0.16), dusk) * smoothstep(-0.06, 0.18, el) if by_sun else Vector3(0.012, 0.015, 0.022) * (1.0 - day)) * (1.0 - smoothstep(0.5, 1.0, wet) * 0.8)
+	var cover: float = lerpf(cloudy, [0.31, 0.56, 0.80, 0.92, 0.85][weather], 1.0 if dt > 5.0 or cloudy < 0 else 1.0 - exp(-dt * 0.08)); cloudy = cover
+	var L := Vector3.ONE * flash * 0.8
+	for p in [["sun_dir", to], ["sun_col", lit], ["zenith", up + L * 0.3], ["horizon", hor + L * 0.4], ["shade", (hor * 0.72 + up * 0.35) * (1.0 - wet * 0.35) + L], ["lift", (hor * 0.6 + up * 0.7) * (1.0 - wet * 0.3) + L], ["cover", cover], ["gap", clampf(1.0 - wet * 1.2, 0.0, 1.0)], ["high", 0.42 * (1.0 - wet)], ["stars", (1.0 - smoothstep(0.0, 0.5, day)) * (1.0 - wet)], ["disc", 60.0 if by_sun else 40.0], ["grain", 1.0 if Look.quality > 0 else 0.22]]: sky.set_shader_parameter(p[0], p[1])
+	env.ambient_light_color = Color(0.30, 0.38, 0.58); env.ambient_light_sky_contribution = lerpf(0.6, 1.0, day)
+	env.ambient_light_energy = (lerpf(0.34, 1.0, day) if day < 0.9 else 1.0) * (1.0 + wet * 0.35 * day) * (0.6 if indoors else 1.0) + flash
+	env.fog_light_color = Color(hor.x, hor.y, hor.z) if dull > 0 else Color.BLACK
+	env.fog_density = 0.00016 + (0.0007 if weather == 2 else (0.0013 if weather == 3 else (0.011 if weather == 4 else 0.0))) * wet
+	env.volumetric_fog_density = 0.0015 + 0.004 * wet; env.volumetric_fog_ambient_inject = 0.3 * day
+	Look.set_wet(1.0 if weather in [2, 3] and wet > 0.9 else wet * 0.6 if weather != 0 else wet); (water.material_override as ShaderMaterial).set_shader_parameter("rough_sea", 0.25 + wet * 0.7)
 	rain.emitting = weather in [2, 3] and not indoors
 	rain.visible = not indoors
-	rain.global_position = focus + Vector3(0, 13, 0)
 	water.global_position = Vector3(snappedf(focus.x, 50), 0, snappedf(focus.z, 50))
 	var night := day < 0.35
 	for l in lamps:
@@ -237,12 +258,16 @@ static func _pieces(k: Kit, cell: float) -> Array:
 	for i in range(0, k.solid.size(), 3):
 		var o: Kit = get_piece.call((k.solid[i] + k.solid[i + 2]) / 2)
 		for j in 3: o.solid.append(k.solid[i + j])
+	if not k.plants.is_empty(): var o := Kit.new(); o.plants = k.plants; by["plants"] = o
 	return by.values()
 
-func _mesh(k: Kit, parent: Node3D, collide := true) -> MeshInstance3D:
+func _mesh(k: Kit, parent: Node3D, collide := true, skin := "wall") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	if not k.V.is_empty(): mi.mesh = k.mesh()
+	if not k.V.is_empty() or not k.glass_v.is_empty():
+		mi.mesh = k.mesh()
+		if not k.V.is_empty(): mi.mesh.surface_set_material(0, Look.mat(skin))
 	parent.add_child(mi)
+	if not k.plants.is_empty(): _plant(parent, 1, Terrain.buffer(k.plants), true)
 	if collide and k.solid.size() > 0:
 		var b := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
@@ -318,7 +343,7 @@ func _ribbon(root: Node3D, r: Dictionary, a: int, b: int) -> Array:
 			var v := func(p: Vector2) -> Vector3: return Vector3(p.x, maxf(W.height(p), j.h - 0.4) + 0.055, p.y) - o
 			var up: bool = (f[1] - f[0]).cross(f[2] - f[0]) > 0
 			for q in range(1, f.size() - 1): var x1: Vector2 = f[q] if up else f[q + 1]; var x2: Vector2 = f[q + 1] if up else f[q]; k.quad(v.call(f[0]), v.call(x1), v.call(x2), v.call(x2), col, true)
-	return [func(): _mesh(k, root).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF]
+	return [func(): _mesh(k, root, true, "road").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF]
 static func roads_same(i: int, r: Dictionary) -> bool: return is_same(W.roads[i], r)
 
 func _lamp(root: Variant, p: Vector3, indoor: bool, rng := 9.0) -> void:
@@ -327,7 +352,7 @@ func _lamp(root: Variant, p: Vector3, indoor: bool, rng := 9.0) -> void:
 	l.position = p
 	l.omni_range = rng
 	l.light_color = Color("ffe3b5")
-	l.light_energy = 1.1 if indoor else 5.0
+	l.light_energy = 1.1 if indoor else 2.2
 	if indoor: l.set_meta("indoor", true)
 	l.omni_attenuation = 1.0 if indoor else 0.7
 	l.visible = false
@@ -614,16 +639,27 @@ func _greenery(s: Dictionary, root: Node3D, ops: Array) -> void:
 	for t in by: ops.append(_plant.bind(root, t, Terrain.buffer(by[t]), true))
 	for i in range(0, posts.size(), 24): ops.append(Terrain.posts.bind(root, posts.slice(i, i + 24)))
 
-static func _plant(root: Node3D, t: int, buf: PackedFloat32Array, shadow: bool) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Terrain.tree_meshes[t]
-	mm.instance_count = buf.size() / 12
-	mm.buffer = buf
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
+## Trees near by are whole models; far off they are flat pictures. near: this ground may be walked on.
+const NEAR := [55.0, 85.0, 125.0]
+static func _plant(root: Node3D, t: int, buf: PackedFloat32Array, near: bool) -> void:
+	if not near: _many(root, Terrain.cards.get(t, Terrain.tree_meshes[t]), buf, false); return
+	var by := {}
+	for i in range(0, buf.size(), 12):
+		var c := Vector2i(floori(buf[i + 3] / 64.0), floori(buf[i + 11] / 64.0))
+		if not by.has(c): by[c] = PackedFloat32Array()
+		by[c].append_array(buf.slice(i, i + 12))
+	var d: float = NEAR[Look.quality]
+	for c in by:
+		var n := _many(root, Terrain.tree_meshes[t], by[c], true)
+		if Terrain.cards.has(t):
+			n.visibility_range_end = d; n.visibility_range_end_margin = 3.0; var f := _many(root, Terrain.cards[t], by[c], false); f.visibility_range_begin = d; f.visibility_range_begin_margin = 3.0
+		elif t in [2, 5, 7]: n.visibility_range_end = d * 1.8; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if t == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+static func _many(root: Node3D, m: Mesh, buf: PackedFloat32Array, shadow: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = buf.size() / 12; mm.buffer = buf
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
 	if not shadow: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mi)
+	root.add_child(mi); return mi
 
 ## The air station and the airport: fence, runways, helipads, lamps, and for the airport its airliners.
 func _air_extra(s: Dictionary, k: Kit, root: Array, ops: Array) -> void:

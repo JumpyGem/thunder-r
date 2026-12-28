@@ -23,12 +23,9 @@ static func _tree(k: Kit, p: Vector3, rng: RandomNumberGenerator, street: bool) 
 	var h := rng.randf_range(4.2, 5.4) if street else rng.randf_range(5.0, 7.0)
 	var g: Color = [Color("4f8a3a"), Color("5f9442"), Color("46793a"), Color("7a9440")][rng.randi() % 4]
 	if street: k.box(p + Vector3(0, 0.06, 0), Vector3(1.3, 0.08, 1.3), Color("5a4634"), false)
-	k.cyl(p + Vector3(0, h * 0.28, 0), 0.13, h * 0.56, Color("5f4a35"), Vector3.UP, 7, 0.09, true)
 	var a := rng.randf() * TAU
-	for i in 3:
-		var o := Vector3(cos(a + i * 2.1), 0, sin(a + i * 2.1)) * h * 0.09
-		var r = h * [0.27, 0.23, 0.2][i]; var c := p + o + Vector3(0, h * (0.6 + i * 0.12), 0); var gg := g.lightened(i * 0.05)
-		k.cyl(c - Vector3(0, r * 0.45, 0), r * 0.55, r * 0.5, gg.darkened(0.12), Vector3.UP, 7, r); k.cyl(c + Vector3(0, r * 0.05, 0), r, r * 0.5, gg, Vector3.UP, 7, r * 0.95); k.cyl(c + Vector3(0, r * 0.6, 0), r * 0.95, r * 0.6, gg.lightened(0.06), Vector3.UP, 7, r * 0.35)
+	k.plants.append(k.xf * Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * h / 7.6 * (0.96 + 0.02 * g.r)), p))
+	var post := Kit.new(); post.xf = k.xf; post.cyl(p + Vector3(0, h * 0.28, 0), 0.2, h * 0.56, g, Vector3.UP, 7, 0.16, true); k.solid.append_array(post.solid)
 
 static func draw(k: Kit, t: String, f: int, rng: RandomNumberGenerator) -> void:
 	var camo: Color = D.FACTIONS[f].camo.lightened(0.12)
