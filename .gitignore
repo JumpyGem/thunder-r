@@ -2,3 +2,4 @@
 build/
 dist/
 *.syso
+__pycache__/
