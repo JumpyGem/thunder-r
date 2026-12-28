@@ -4,8 +4,8 @@ extends RefCounted
 ## Built from side outlines with bevelled, worn edges plus turned (round) parts.
 
 ## Height of the sight line and how far the gun sits from the eye when aiming.
-const SIGHT := {"M4A1": [0.0665, -0.2], "AK-47": [0.0435, -0.24], "MP5": [0.0665, -0.22], "M249": [0.1, -0.24], "M24": [0.078, -0.2], "M9": [0.0235, -0.42], "Glock 17": [0.0235, -0.42], "Sword": [0.0, -0.5],
-	"SCAR-H": [0.0985, -0.23], "P90": [0.123, -0.2], "M1014": [0.061, -0.24], "M82": [0.0945, -0.2], "Desert Eagle": [0.0535, -0.44]}
+const SIGHT := {"M4A1": [0.0665, -0.2], "AK-47": [0.0435, -0.24], "MP5": [0.0665, -0.22], "M249": [0.1035, -0.24], "M24": [0.078, -0.2], "M9": [0.0235, -0.42], "Glock 17": [0.0235, -0.42], "Sword": [0.0, -0.5],
+	"SCAR-H": [0.1, -0.23], "P90": [0.132, -0.2], "M1014": [0.061, -0.24], "M82": [0.1065, -0.2], "Desert Eagle": [0.0535, -0.44]}
 const HIP := {"M4A1": Vector3(0.115, -0.155, -0.33), "AK-47": Vector3(0.115, -0.145, -0.34), "MP5": Vector3(0.115, -0.15, -0.34), "M249": Vector3(0.135, -0.185, -0.36), "M24": Vector3(0.12, -0.165, -0.36), "M9": Vector3(0.11, -0.125, -0.4), "Glock 17": Vector3(0.11, -0.125, -0.4), "Sword": Vector3(0.26, -0.28, -0.5),
 	"SCAR-H": Vector3(0.115, -0.155, -0.33), "P90": Vector3(0.12, -0.165, -0.34), "M1014": Vector3(0.12, -0.15, -0.34), "M82": Vector3(0.145, -0.185, -0.33), "Desert Eagle": Vector3(0.11, -0.13, -0.42)}
 ## Where the bullet leaves: z and height.
@@ -28,7 +28,7 @@ var fin := ""                    # paint
 var only := ""                   # build just this piece, or everything when empty
 ## Where the free hand takes hold of the magazine.
 const MAG := {"M4A1": Vector3(0, -0.17, -0.09), "AK-47": Vector3(0, -0.16, -0.1), "MP5": Vector3(0, -0.16, -0.09), "M249": Vector3(-0.014, -0.15, -0.065), "M24": Vector3(0.0, 0.03, -0.02), "M9": Vector3(0, -0.13, 0.066), "Glock 17": Vector3(0, -0.13, 0.066),
-	"SCAR-H": Vector3(0, -0.16, -0.074), "P90": Vector3(-0.03, 0.07, 0.15), "M1014": Vector3(0, -0.03, -0.01), "M82": Vector3(0, -0.11, -0.056), "Desert Eagle": Vector3(0, -0.135, 0.062)}
+	"SCAR-H": Vector3(0, -0.16, -0.074), "P90": Vector3(-0.035, 0.02, -0.02), "M1014": Vector3(0, -0.03, -0.01), "M82": Vector3(0, -0.11, -0.056), "Desert Eagle": Vector3(0, -0.135, 0.062)}
 
 static func _noise(freq: float, normal: bool, ramp: Gradient = null, bump := 6.0) -> NoiseTexture2D:
 	var t := NoiseTexture2D.new()
@@ -709,7 +709,7 @@ func _arm(tip: Vector3, elbow: Vector3, skin: Color, top: Color) -> void:
 
 static func get_arms(w: String, f: int, skin: Color, part := "") -> ArrayMesh:
 	var key := "arms_%s_%d_%s%s" % [w, f, skin.to_html(), part]
-	if not cache.has(key) and RealGuns.LEFT.has(w) and part != "": cache[key] = RealGuns.arms(w, f, part)
+	if not cache.has(key) and RealGuns.has(w) and part != "": cache[key] = RealGuns.arms(w, f, part)
 	if not cache.has(key):
 		var g := Gunsmith.new()
 		g.only = part

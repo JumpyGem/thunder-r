@@ -3,16 +3,19 @@ extends RefCounted
 ## The realistic guns and arms. Each file in assets/guns has the gun in pieces (body, mag, slide, lamp), made by art/blender/guns.py.
 ## A gun that is not listed here is still built by gunsmith.gd.
 
-const FILE := {"M4A1": "ar15", "AK-47": "ak", "MP5": "smg_9mm", "M24": "sniper_bolt", "M1014": "shotgun_pump", "M9": "pistol_9mm", "Glock 17": "pistol_9mm"}
+const FILE := {"M4A1": "ar15", "AK-47": "ak", "MP5": "smg_9mm", "M24": "sniper_bolt", "M1014": "shotgun_pump", "M9": "pistol_9mm", "Glock 17": "pistol_9mm",
+	"M249": "m249", "SCAR-H": "scar_h", "P90": "p90", "M82": "m82", "Desert Eagle": "deagle", "Sword": "sword"}   # this row is modelled by art/blender/arsenal.py
 ## How far the left hand moves from where it holds the M4.
 const LEFT := {"M4A1": Vector3.ZERO, "AK-47": Vector3(0, -0.007, 0), "MP5": Vector3(0, -0.006, 0), "M24": Vector3(0, -0.003, 0), "M1014": Vector3(0, -0.019, -0.045), "M9": Vector3(0.012, -0.05, 0.225), "Glock 17": Vector3(0.012, -0.05, 0.225),
 	"M249": Vector3(0, -0.003, -0.05), "SCAR-H": Vector3(0, 0.002, -0.04), "P90": Vector3(0, 0.004, 0.095), "M82": Vector3(0, 0.016, -0.07), "Desert Eagle": Vector3(0.012, -0.045, 0.23)}
 ## How far the right hand moves, for guns with their grip somewhere else.
 const RIGHT := {"M249": Vector3(0, 0.012, 0), "SCAR-H": Vector3(0, 0.014, -0.005), "P90": Vector3(0, 0.03, -0.035), "M82": Vector3(0, 0.014, 0.015), "Desert Eagle": Vector3(0, 0.014, -0.028)}
-const DOT := {"M4A1": Vector3(0, 0.0665, -0.03), "MP5": Vector3(0, 0.0665, -0.03), "M1014": Vector3(0, 0.061, 0.005)}   # red dot sights
+const DOT := {"M4A1": Vector3(0, 0.0665, -0.03), "MP5": Vector3(0, 0.0665, -0.03), "M1014": Vector3(0, 0.061, 0.005), "M249": Vector3(0, 0.1035, -0.012), "SCAR-H": Vector3(0, 0.1, -0.03), "P90": Vector3(0, 0.132, -0.032)}   # red dot sights
+const FIST := Vector3(0, -0.08, 0.08)       # the middle of the right hand on a gun
+const SWORD := Vector3(0, 0, 0.0)           # and where it goes on the sword
 const HOLD := Vector3(0, -0.055, -0.18)     # the middle of the left hand on the M4
 ## Where a silencer screws on: distance and height.
-const THREAD := {"M4A1": [-0.505, 0.0], "AK-47": [-0.45, 0.0], "MP5": [-0.285, 0.0], "M24": [-0.655, 0.0], "M9": [-0.127, 0.003], "Glock 17": [-0.127, 0.003]}
+const THREAD := {"M4A1": [-0.505, 0.0], "AK-47": [-0.45, 0.0], "MP5": [-0.285, 0.0], "M24": [-0.655, 0.0], "M9": [-0.127, 0.003], "Glock 17": [-0.127, 0.003], "M249": [-0.562, 0.034], "SCAR-H": [-0.505, 0.03], "P90": [-0.207, 0.03]}
 ## Paint: metal colour, plastic colour, how metallic, how rough, how much of the paint shows.
 const PAINT := {"Midnight and gold": [Color("15161a"), Color("121318"), 0.7, 0.32], "Solid gold": [Color("d9a02c"), Color("14120f"), 1.0, 0.24], "Chrome": [Color("c9ced2"), Color("17181a"), 1.0, 0.14], "Crimson": [Color("8c141a"), Color("17181a"), 0.45, 0.36],
 	"Desert": [Color("a18a62"), Color("83704c"), 0.1, 0.62], "Arctic": [Color("dfe4e6"), Color("9ba6ac"), 0.1, 0.5], "Woodland camo": [Color("4c5a32"), Color("35432a"), 0.05, 0.66]}
@@ -68,11 +71,16 @@ static func _dot(to: ArrayMesh, at: Vector3) -> void:
 	if not made.has("dot"): var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_color = Color(1.0, 0.12, 0.06, 0.95); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.render_priority = 2; made["dot"] = m
 	to.surface_set_material(to.get_surface_count() - 1, made["dot"])
 
-static func _add(to: ArrayMesh, from: ArrayMesh, off := Vector3.ZERO) -> void:
+static func _add(to: ArrayMesh, from: ArrayMesh, off := Transform3D.IDENTITY) -> void:
 	if to.shadow_mesh: to.shadow_mesh = null # the imported one only knows the first surfaces
 	for i in from.get_surface_count():
 		var a := from.surface_get_arrays(i)
-		if off != Vector3.ZERO: a[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY, off) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		if off != Transform3D.IDENTITY:
+			a[Mesh.ARRAY_VERTEX] = off * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			if off.basis != Basis.IDENTITY:
+				a[Mesh.ARRAY_NORMAL] = Transform3D(off.basis) * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array); var t: Variant = a[Mesh.ARRAY_TANGENT]
+				if t != null: for j in range(0, t.size(), 4): var q := off.basis * Vector3(t[j], t[j + 1], t[j + 2]); t[j] = q.x; t[j + 1] = q.y; t[j + 2] = q.z
+				a[Mesh.ARRAY_TANGENT] = t
 		to.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); to.surface_set_material(to.get_surface_count() - 1, from.surface_get_material(i))
 
 static func _painted(m: Material, fi: String, w: String) -> Material:
@@ -91,7 +99,10 @@ static func _painted(m: Material, fi: String, w: String) -> Material:
 ## The player's own arms, in the military's colours. part is "body" for the right arm and "left" for the free one.
 static func arms(w: String, f: int, part: String) -> ArrayMesh:
 	var out := ArrayMesh.new(); var d := pieces("arms"); var left := part == "left"
-	_add(out, d["left" if left else "right"], LEFT[w] if left else RIGHT.get(w, Vector3.ZERO))
+	if w == "Sword": # one hand, turned so that the fist closes round the handle
+		if left: return out
+		var turn := Basis(Vector3.RIGHT, deg_to_rad(-72.0)); _add(out, d.right, Transform3D(turn, SWORD - turn * FIST))
+	else: _add(out, d["left" if left else "right"], Transform3D(Basis.IDENTITY, LEFT[w] if left else RIGHT.get(w, Vector3.ZERO)))
 	var key := "arms%d" % f
 	if not made.has(key):
 		var b: BaseMaterial3D = d.right.surface_get_material(0); var s := ShaderMaterial.new(); s.shader = preload("res://shaders/sleeve.gdshader")

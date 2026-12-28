@@ -379,7 +379,7 @@ func _weapon(dt: float, blocked: bool) -> void:
 	var hip: Vector3 = Gunsmith.HIP[weapon]
 	var ads := Vector3(0, -Gunsmith.SIGHT[weapon][0], Gunsmith.SIGHT[weapon][1])
 	view.position = hip.lerp(ads, aim) + Vector3(sin(bob) * 0.008, absf(cos(bob)) * 0.008, 0) * (1.0 - aim * 0.7)
-	view.rotation = Vector3(0.0 if w.slot != 2 else 0.7, 0, 0)
+	view.rotation = Vector3(0.0 if w.slot != 2 else 1.1, 0, 0)
 	_feel(dt, w)
 	if w.slot == 2: view.rotation += Vector3(-sin(swing * PI) * 1.4, sin(swing * PI) * 1.1, 0)
 	if reload > 0:
@@ -471,7 +471,7 @@ func _reload_pose(u: float) -> void:
 	var up := smoothstep(0.0, 0.13, u) * (1.0 - smoothstep(0.86, 1.0, u))
 	var pistol: bool = D.WEAPONS[weapon].slot == 1
 	var hold: Vector3 = Gunsmith.MAG[weapon] - Gunsmith.rest(weapon)
-	var away := Vector3(-0.13, -0.36, 0.1) if weapon != "P90" else Vector3(-0.22, 0.02, 0.16)
+	var away := Vector3(-0.13, -0.36, 0.1) if weapon != "P90" else Vector3(-0.26, -0.20, -0.06)
 	var step := 0
 	if D.WEAPONS[weapon].get("single", false): # rounds go in one at a time from above
 		view.position += Vector3(-0.02, -0.01, 0.0) * up

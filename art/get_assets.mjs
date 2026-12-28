@@ -1,7 +1,7 @@
 // Fetches CC0 assets from Poly Haven, checked by md5. node ph.mjs plan|get
 import fs from 'fs'; import path from 'path'; import crypto from 'crypto'
 const H={headers:{'User-Agent':'asset-fetch/1.0'}}, OUT='D:/ThunderR/scene1/ph'
-const tex=['asphalt_02','brown_mud_leaves_01','forest_ground_04','sparse_grass','gravel_road','red_brick_03','cracked_concrete_wall','concrete_wall_008','rusty_corrugated_iron','rusty_metal_02','weathered_planks']
+const tex=['asphalt_02','brown_mud_leaves_01','forest_ground_04','sparse_grass','gravel_road','red_brick_03','cracked_concrete_wall','concrete_wall_008','rusty_corrugated_iron','rusty_metal_02','weathered_planks','white_plaster_02','rock_face_03','sand_01','roof_slates_03','bark_brown_02','wood_floor','rocky_terrain_02','plastered_wall_04']
 const mod=['fir_sapling_medium','grass_medium_01','grass_medium_02','concrete_road_barrier','Barrel_01','metal_jerrycan_green','modular_chainlink_fence','ammo_box','dead_tree_trunk','dry_branches_medium_01']
 const jobs=[]; const J=async u=>(await fetch(u,H)).json()
 for(const t of tex){const j=await J('https://api.polyhaven.com/files/'+t); for(const [k,n] of [['Diffuse','diff'],['nor_gl','nor'],['arm','arm']]){const f=j[k]?.['2k']?.jpg; if(f) jobs.push([t,`tex/${t}_${n}.jpg`,f]); else console.log('missing',t,k)}}
