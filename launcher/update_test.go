@@ -24,12 +24,12 @@ func pack(b []byte) []byte {
 }
 
 func serve(t *testing.T, tag, exe, pck string) (*Manifest, map[string]int, map[string][]byte) {
-	files := map[string][]byte{"Thunder.exe.gz": pack([]byte(exe)), "Thunder.pck": []byte(pck), "Launcher.exe": []byte("launcher")}
+	files := map[string][]byte{"ThunderR.exe.gz": pack([]byte(exe)), "ThunderR.pck": []byte(pck), "Launcher.exe": []byte("launcher")}
 	mk := func(name, asset, body string) File {
 		s := sha256.Sum256([]byte(body))
 		return File{name, asset, int64(len(body)), int64(len(files[asset])), hex.EncodeToString(s[:])}
 	}
-	m := &Manifest{Version: tag, Tag: tag, Files: []File{mk("Thunder.exe", "Thunder.exe.gz", exe), mk("Thunder.pck", "Thunder.pck", pck)}, Launcher: mk("Launcher.exe", "Launcher.exe", "launcher")}
+	m := &Manifest{Version: tag, Tag: tag, Files: []File{mk("ThunderR.exe", "ThunderR.exe.gz", exe), mk("ThunderR.pck", "ThunderR.pck", pck)}, Launcher: mk("Launcher.exe", "Launcher.exe", "launcher")}
 	hits := map[string]int{}
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n := filepath.Base(r.URL.Path)
@@ -54,15 +54,15 @@ func TestInstallThenUpdateOnlyWhatChanged(t *testing.T) {
 	dir := t.TempDir()
 	serve(t, "v1", "engine", "game one")
 	m, err := fetchManifest()
-	if err != nil || update(dir, m, quiet) != nil || !installed(dir) || read(dir+"/Thunder.exe") != "engine" {
+	if err != nil || update(dir, m, quiet) != nil || !installed(dir) || read(dir+"/ThunderR.exe") != "engine" {
 		t.Fatal("first install", err)
 	}
 	_, hits, _ := serve(t, "v2", "engine", "game two")
 	m, _ = fetchManifest()
-	if err := update(dir, m, quiet); err != nil || read(dir+"/Thunder.pck") != "game two" {
+	if err := update(dir, m, quiet); err != nil || read(dir+"/ThunderR.pck") != "game two" {
 		t.Fatal("update", err)
 	}
-	if hits["Thunder.exe.gz"] != 0 {
+	if hits["ThunderR.exe.gz"] != 0 {
 		t.Fatal("the engine was downloaded again")
 	}
 	l, _ := os.ReadDir(dir)
@@ -76,11 +76,11 @@ func TestDamagedDownloadKeepsOldGame(t *testing.T) {
 	m, _, _ := serve(t, "v1", "engine", "game one")
 	update(dir, m, quiet)
 	m, _, files := serve(t, "v2", "engine 2", "game two")
-	files["Thunder.pck"] = []byte("gibberish")
+	files["ThunderR.pck"] = []byte("gibberish")
 	if update(dir, m, quiet) == nil {
 		t.Fatal("damage was accepted")
 	}
-	if read(dir+"/Thunder.exe") != "engine" || read(dir+"/Thunder.pck") != "game one" {
+	if read(dir+"/ThunderR.exe") != "engine" || read(dir+"/ThunderR.pck") != "game one" {
 		t.Fatal("old game was changed")
 	}
 }

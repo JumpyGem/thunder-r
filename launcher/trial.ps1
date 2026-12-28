@@ -16,13 +16,13 @@ function Shot($name) {
   $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
   $i.Save((Join-Path (Resolve-Path shots) "$name.png"))
 }
-$dir = Join-Path $env:LOCALAPPDATA "Thunder"
+$dir = Join-Path $env:LOCALAPPDATA "ThunderR"
 Start-Process ./trial/trial.exe
 $game = $null
 for ($n = 0; $n -lt 120 -and -not $game; $n++) {
   if ($n -in 1, 2, 4, 8) { Shot "launcher$n" }
   Start-Sleep -Milliseconds 500
-  $game = Get-Process Thunder -ErrorAction SilentlyContinue
+  $game = Get-Process ThunderR -ErrorAction SilentlyContinue
 }
 if (-not $game) { Shot "stuck"; Get-Content (Join-Path $dir "launcher.log") -ErrorAction SilentlyContinue; Get-ChildItem $dir -ErrorAction SilentlyContinue; throw "The game never started." }
 Start-Sleep 25
@@ -32,6 +32,6 @@ $want = (Get-Content www/latest/download/manifest.json | ConvertFrom-Json)
 foreach ($f in $want.files) { if ((Get-FileHash (Join-Path $dir $f.name)).Hash -ne $f.sha256) { throw "$($f.name) is not the right file" } }
 if ((Get-FileHash ./trial/trial.exe).Hash -ne $want.launcher.sha256) { throw "The launcher did not update itself" }
 if (Get-Process trial -ErrorAction SilentlyContinue) { throw "The launcher stayed open" }
-Get-Content "$env:APPDATA/Godot/app_userdata/Thunder/logs/godot.log" -ErrorAction SilentlyContinue | Select-Object -First 30
+Get-Content "$env:APPDATA/Godot/app_userdata/Thunder R/logs/godot.log" -ErrorAction SilentlyContinue | Select-Object -First 30
 Stop-Process $game; Stop-Process $server
 Write-Host "Installed and running."

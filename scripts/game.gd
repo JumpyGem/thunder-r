@@ -7,7 +7,7 @@ signal fx(kind: String, d: Dictionary)
 signal joined
 signal left(reason: String)
 
-const PORT := 24565
+const PORT := 24585
 const DAY_SECONDS := 2700.0
 const MAPN := 96
 const MCELL := 500.0

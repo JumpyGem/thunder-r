@@ -1,8 +1,8 @@
-THUNDER
+THUNDER R
 
 START
 UPDATING: your save is kept separately, so just replace the old folder.
-Unzip the folder, then run Thunder.exe. Windows may warn that the publisher is unknown,
+Unzip the folder, then run ThunderR.exe. Windows may warn that the publisher is unknown,
 because the game is not signed. Choose "More info", then "Run anyway".
 
   Host my world     You are Bramblestar, Commander. Friends can join while you are hosting.
@@ -10,9 +10,9 @@ because the game is not signed. Choose "More info", then "Run anyway".
   Join              Type the host's address and the first part of a name.
 
 FRIENDS JOINING
-Everyone needs the same version of the game. The game uses UDP port 24565. Either:
+Everyone needs the same version of the game. The game uses UDP port 24585. Either:
   - Everyone installs Tailscale, joins the same network, and uses the host's Tailscale address, or
-  - The host forwards UDP port 24565 on their router and shares their public address.
+  - The host forwards UDP port 24585 on their router and shares their public address.
 Allow the game through Windows Firewall when asked. The world only runs while you host, and it
 saves every minute and when you quit.
 

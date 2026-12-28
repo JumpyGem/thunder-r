@@ -1,0 +1,21 @@
+# How the code works
+
+Made with Godot 4.5.1. About 20,000 lines of GDScript in `scripts/` and about 100 test and picture scripts in `tests/`. Almost every model is built by code.
+
+- **Who builds what:** `kit.gd` (basic shapes, furniture), `gunsmith.gd` and `newguns.gd` (guns, arms), `carsmith.gd` and `roadsmith.gd` (cars, bikes, lorries), `milsmith.gd`, `jetsmith.gd` and `helismith.gd` (military vehicles, jets, helicopters), `person.gd`, `buildings.gd`, `basekit.gd`, `scenery.gd`, `terrain.gd`.
+- **Named parts matter.** `vehicle.gd` moves parts by name: `w0` to `w5` wheels, `turret`, `barrel`, `rotor`, `tail`, `gear`, `flame`, `canopy`, `mid`, `seat0`, `seat1`, `sw`, `glass`, `m0` onwards missiles, `p0` to `p3` propellers, `k0` onwards tank track wheels, `bar_r` and `bar_b` siren lights. New models need the same parts in the right places.
+- **Directions and size:** metres, forward is -Z, up is +Y. Gun barrels point to -Z. Line new guns up with the sight height in `gunsmith.gd`.
+- **Hitboxes** are separate from looks. Tyres touch the ground, and people fit the seats.
+- **The host is in charge** of the world (`game.gd`, `main.gd`), and friends send requests to it.
+- **Saves:** changing what is stored needs a new save version that still opens older saves.
+
+## Running it
+
+- `godot --headless --import` after adding files. Twice when there is a new `class_name`.
+- `./run.sh 100 --headless --fixed-fps 60 -s tests/play.gd` runs a test. Look for `FAILS: 0`. `LINES_MAX=300` shows more. Some tests need settings: see the top of the file.
+- Good ones after changing models: `check_guns`, `check_world`, `check_buildings`, `cars_all`, `drive`, `drift`, `look`, `simple`, `chopper`, `play`, and `duo_host` with `duo_client`.
+
+## Releasing
+
+Every push to `main` builds the game, tries it on Windows and releases it to players. Work on a branch and open a pull request: that gets the same build and try-out, without a release.
+The launcher's picture and icon are drawn by `tools/launcher_art`: `godot --path tools/launcher_art -s go.gd`, then copy `back.jpg` to `launcher/` and `icon_new.png` to `launcher/winres/icon.png`.

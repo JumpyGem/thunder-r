@@ -1,16 +1,19 @@
 name: Release
 # Every push to main builds the game, tries it on Windows, and puts it out as the newest version.
+# A pull request gets the same build and the same try-out, but nothing is released.
 on:
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
-concurrency: release
+concurrency: release-${{ github.ref }}
 permissions:
   contents: read
 env:
   GODOT: 4.5.1-stable
-  VERSION: "1.${{ github.run_number }}"
+  VERSION: "0.${{ github.run_number }}"
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -42,12 +45,13 @@ jobs:
           ~/godot/godot --headless --import > import.log 2>&1 || true
           LINES_MAX=200 GODOT_BIN=~/godot/godot timeout 600 ./run.sh 500 --headless --fixed-fps 60 -s tests/play.gd | tee play.log
           grep -q "FAILS: 0" play.log
-          mkdir -p build && ~/godot/godot --headless --export-pack Windows build/Thunder.pck 2>&1 | tee export.log
+          mkdir -p build && ~/godot/godot --headless --export-pack Windows build/ThunderR.pck 2>&1 | tee export.log
           if grep -E "SCRIPT ERROR|Parse Error" import.log export.log; then exit 1; fi
           cd launcher
-          GOOS=windows go build -trimpath -buildvcs=false -ldflags "-H windowsgui -s -w" -o ../build/Thunder-Launcher.exe .
+          (cd winres && go run github.com/tc-hib/go-winres@v0.3.3 make --in winres.json --out ../rsrc --arch amd64)
+          GOOS=windows go build -trimpath -buildvcs=false -ldflags "-H windowsgui -s -w" -o ../build/ThunderR-Launcher.exe .
           GOOS=windows go build -trimpath -buildvcs=false -ldflags "-H windowsgui -s -w -X main.base=http://127.0.0.1:8123" -o ../build/trial.exe .
-          cd .. && python3 launcher/release.py $VERSION v$VERSION ~/godot/windows_release_x86_64.exe build/Thunder.pck build/Thunder-Launcher.exe dist
+          cd .. && python3 launcher/release.py $VERSION v$VERSION ~/godot/windows_release_x86_64.exe build/ThunderR.pck build/ThunderR-Launcher.exe dist
           cp build/trial.exe trial.exe
       - uses: actions/upload-artifact@v4
         with: {name: dist, path: "dist/", retention-days: 3}
@@ -70,6 +74,7 @@ jobs:
         if: always()
         with: {name: windows-pictures, path: "shots/", retention-days: 7}
   release:
+    if: github.ref == 'refs/heads/main'
     needs: windows
     runs-on: ubuntu-latest
     permissions: {contents: write}
@@ -80,5 +85,5 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", NOTES: "${{ github.event.head_commit.message }}"}
         run: |
           printf '%s\n' "$NOTES" | sed -n '1p' > notes.md
-          gh release create v$VERSION dist/* --draft --target "$GITHUB_SHA" --title "Thunder $VERSION" --notes-file notes.md
+          gh release create v$VERSION dist/* --draft --target "$GITHUB_SHA" --title "Thunder R $VERSION" --notes-file notes.md
           gh release edit v$VERSION --draft=false --latest

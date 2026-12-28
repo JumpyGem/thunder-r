@@ -1,4 +1,4 @@
-// Thunder launcher: fetches the newest version of the game, then starts it.
+// Thunder R launcher: fetches the newest version of the game, then starts it.
 package main
 
 import (
@@ -17,7 +17,7 @@ import (
 )
 
 // Where releases live. The build can point this somewhere else for testing.
-var base = "https://github.com/JumpyGem/thunder-game/releases"
+var base = "https://github.com/JumpyGem/thunder-r/releases"
 
 const manifestName = "manifest.json"
 const maxFile = 1 << 30
@@ -39,7 +39,7 @@ type Manifest struct {
 
 type Progress func(text string, part float64) // part below 0: no bar
 
-var errInUse = errors.New("Thunder is already running. Close it, then try again.")
+var errInUse = errors.New("Thunder R is already running. Close it, then try again.")
 var client = &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, TLSHandshakeTimeout: 15 * time.Second, ResponseHeaderTimeout: 30 * time.Second}}
 
 var pause = 1500 * time.Millisecond
@@ -228,7 +228,7 @@ func updateSelf(m *Manifest) error {
 }
 
 func installed(dir string) bool {
-	for _, n := range []string{"Thunder.exe", "Thunder.pck"} {
+	for _, n := range []string{"ThunderR.exe", "ThunderR.pck"} {
 		if _, err := os.Stat(filepath.Join(dir, n)); err != nil {
 			return false
 		}
