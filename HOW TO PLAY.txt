@@ -194,6 +194,12 @@ DRIVERS AND ROADS
   Drivers keep right, keep their distance, take turns at junctions, go round parked vehicles and pull over for the police.
   Every town has a ring road, so you can go round it without driving through the middle.
 
+YOUR CHARACTER
+  On the title screen, press My character. You can also open it later from Settings.
+  Change your body, height, face, hair, beard, clothes and gear. Drag to turn, scroll to zoom.
+  Gear is optional, but it protects you: a helmet and vest stop most, and full gear stops a quarter of the damage.
+  Your friends see how you look, and it is kept for next time.
+
 PEOPLE (host only)
   Tab, then People. "Play as" swaps you into that character, any military. They carry on alone when you swap back.
   You can also swap by talking to someone and choosing "Play as". It will not work if they are hurt, flying or played by a friend.

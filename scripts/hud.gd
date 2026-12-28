@@ -168,6 +168,7 @@ func _menu() -> void:
 	label("Five militaries. One tense border.", v, 18, Color("a9b0b2"))
 	button("Host my world (play as Bramblestar)", func(): _start(G.host_world.bind(true)), v)
 	button("Play on my own", func(): _start(G.host_world.bind(false)), v)
+	button("My character", my_look, v)
 	button("Dogfights", _arena_menu, v)
 	if G.has_save():
 		var ng := {"sure": false}
@@ -192,6 +193,15 @@ func _menu() -> void:
 		G.join_world(ip.text.strip_edges(), nm.text, fo.selected), v)
 	menu_err = label("", v, 16, Color("ff9a7a"))
 	button("Quit", func(): get_tree().quit(), v)
+
+## The character editor for the player themself, from the title screen or the settings.
+func my_look() -> void:
+	var m: Dictionary = G.m() if main.in_world else {}; var now := Prefs.mine
+	if not m.is_empty(): now = m.get("look", {})
+	Wardrobe.show_for(self, Looks.of(m.get("id", "host"), now, m.get("fixed", "Bramblestar")), m.get("fac", 0), m.get("rank", 2), "My character", func(l):
+		if not main.in_world or G.me == "host" or not G.is_host: Prefs.mine = l
+		Prefs.save(main)
+		if main.in_world: G.act("look", {"look": l}))
 
 ## Setting up a dogfight on the title screen.
 var arena_box: PanelContainer
@@ -249,6 +259,7 @@ func entered() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	map_thread = Thread.new()
 	map_thread.start(_make_map)
+	if not Prefs.mine.is_empty() and (G.me == "host" or not G.is_host): G.act("look", {"look": Prefs.mine})
 	var m = G.m()
 	if G.s.has("arena"): return
 	note("Welcome back, %s." % D.full_name(m) if m.rank > 0 else "Welcome to %s, %s. Press J to see what is happening today." % [D.FACTIONS[m.fac].name, D.full_name(m)])
@@ -970,13 +981,7 @@ func _people() -> void:
 	var h := row(); button("Back to everyone", func(): who = ""; _show(), h); button("Play as", _become.bind(who), h, q.bot)
 	h = row(); label("Name", h); var nm := edit("", h); nm.text = D.full_name(q); button("Save name", func(): _alter({"name": nm.text}), h)
 	h = row(); label("Rank", h); options(D.RANKS, q.rank, func(i): _alter({"rank": i}), h); label("Job", h); options(D.ROLES + (["Commander"] if q.role == "Commander" else []), (D.ROLES + ["Commander"]).find(q.role), func(i): _alter({"role": (D.ROLES + ["Commander"])[i]}), h)
-	var lk := Person.look_of(who, q.get("look", {}))
-	h = row(); label("Hair", h); options(["Short", "Crop", "Long", "Ponytail", "Bun", "Braid"], Person.HAIRS.find(lk.style), func(i): _alter({"look": {"style": Person.HAIRS[i]}}), h)
-	label("Headgear", h); options(["Uniform", "Helmet", "Beret", "Cap", "Nothing"], Person.HATS.find(lk.hat), func(i): _alter({"look": {"hat": Person.HATS[i]}}), h)
-	for c in [["Skin", "skin"], ["Hair colour", "hair"], ["Eyes", "eyes"]]:
-		h = row(); label(c[0], h)
-		var cp := ColorPickerButton.new(); cp.color = Color(lk[c[1]]); cp.edit_alpha = false; cp.custom_minimum_size = Vector2(120, 34); h.add_child(cp)
-		cp.popup_closed.connect(func(): G.act("person", {"id": who, "look": {c[1]: cp.color.to_html(false)}}))
+	h = row(); button("Change how they look", func(): Wardrobe.show_for(self, Looks.of(who, q.get("look", {}), q.fixed), q.fac, q.rank, D.full_name(q), func(l): G.act("person", {"id": who, "look": l}); _show()), h)
 	var ids := [""]; var ns := ["Nobody"]
 	for o in G.s.members.values(): if o.id != who and (o.named or not o.bot): ids.append(o.id); ns.append(D.full_name(o))
 	h = row(); label("Married to", h); options(ns, maxi(0, ids.find(q.get("partner", ""))), func(i): _alter({"partner": ids[i]}), h)
@@ -1141,6 +1146,7 @@ func _settings() -> void:
 	var p1 := CheckButton.new(); p1.text = "Controller: pull the stick back to climb"; p1.button_pressed = Pad.flip; p1.toggled.connect(func(v): Pad.flip = v); body.add_child(p1)
 	var p2 := CheckButton.new(); p2.text = "Controller rumble"; p2.button_pressed = Pad.rumble; p2.toggled.connect(func(v): Pad.rumble = v); body.add_child(p2)
 	var gq := row(); label("Graphics", gq); options(Look.NAMES, Look.quality, func(i): Look.set_quality(i, main), gq)
+	if not G.s.has("arena"): button("Change how I look", my_look, row())
 	var h2 := row(); label("Sound and keys", h2); button("Volumes", open.bind("Sound"), h2); button("What every key does", open.bind("Controls"), h2)
 	var c := CheckButton.new(); c.text = "Open microphone (no need to hold V)"; c.button_pressed = main.voice.open_mic; c.toggled.connect(func(v): main.voice.open_mic = v); body.add_child(c)
 	var devs := AudioServer.get_input_device_list()

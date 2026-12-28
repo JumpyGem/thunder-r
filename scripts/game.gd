@@ -1036,6 +1036,7 @@ func _do(q: Dictionary, a: String, d: Dictionary) -> void:
 				if sp[1] >= 3: main.ai.police.crime(q, 1, "dangerous driving")
 				elif sp[1] == 2: tell(q.id, "One more speeding ticket today and the police will come after you.")
 			tell(q.id, "Police fine: $%d for %s." % [n, str(d.why).substr(0, 40)])
+		"look": if d.get("look") is Dictionary: q.look = Looks.clean(d.look); changed.emit(); dirty = true # how a player made themselves look
 		"person": # the host designs people
 			if q.id != me or not is_host: return
 			if t.is_empty():
@@ -1047,7 +1048,7 @@ func _do(q: Dictionary, a: String, d: Dictionary) -> void:
 				if main: main.ai.add_bot(id)
 				tell(me, "%s has joined %s." % [nn, D.FACTIONS[s.members[id].fac].name]); dirty = true; return
 			if d.has("name") and str(d.name).strip_edges() != "": t.fixed = str(d.name).strip_edges().substr(0, 24)
-			if d.has("look"): var lk: Dictionary = t.get("look", {}).duplicate(); lk.merge(d.look, true); t.look = lk
+			if d.has("look"): var lk: Dictionary = t.get("look", {}).duplicate(); lk.merge(Looks.clean(d.look), true); t.look = lk
 			if d.has("role") and d.role in D.ROLES: t.role = d.role; if main: main.ai.reassign(t.id)
 			if d.has("rank"): t.rank = clampi(int(d.rank), 0, 5)
 			if d.has("home"): t.home = "mansion" if d.home == "mansion" else ""; if main: main.ai.reassign(t.id)
