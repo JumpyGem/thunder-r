@@ -32,8 +32,13 @@ var ph := {}          # the pose as it is now, always moving smoothly towards th
 var seed_t := 0.0
 var ride: Node3D = null  # the machine they are sitting in, and which seat
 var ride_seat := 0
+var hold := Vector2.ZERO   # which hands are on the gun
+var grip := Vector2.ZERO
 var low := 0.0           # legs stretched out, for sitting in low cars
 static var cache := {}
+var real: Skeleton3D = null   # the realistic body, if they have one
+var who := "man"
+var fit := {}                 # their joints and size, from Soldier.skin
 
 static func _part(key: String, fn: Callable) -> ArrayMesh:
 	if not cache.has(key):
@@ -82,6 +87,52 @@ func setup(pid: String, f: int, rank: int, civ := 0, nm := "", given := {}) -> v
 		parts[nm2] = mi
 		return mi
 	var hip := Node3D.new(); hip.position.y = HIP; add_child(hip); parts.hip = hip
+	real = null
+	if civ == 0: _real(hip, lk, f, rank, skin, hair)
+	else: _plain(mk, hip, lk, f, rank, civ, tag, top, leg, acc, skin, hair, hat)
+	if civ == 0:
+		var g: MeshInstance3D = mk.call("gun", weapon_mesh({"SCAR-H": "M4A1", "P90": "MP5", "M1014": "M4A1"}.get(gun_of(pid, f), gun_of(pid, f)), f), Vector3(0.05, 0.3, -0.3), parts.body) # plain version for far away
+		g.visibility_range_begin = 28.0
+		var fine := MeshInstance3D.new() # full detail up close
+		fine.mesh = Gunsmith.get_mesh(gun_of(pid, f), f)
+		fine.visibility_range_end = 28.0
+		g.add_child(fine)
+	hitbox = Area3D.new()
+	hitbox.collision_layer = 4
+	hitbox.collision_mask = 0
+	hitbox.set_meta("person", pid)
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.32; cap.height = 1.8
+	cs.shape = cap
+	cs.position.y = 0.92
+	hitbox.add_child(cs)
+	add_child(hitbox)
+	label = _text(nm, 40, 2.08, acc.lightened(0.3) if civ == 0 else Color("e8e8e8"), 14.0)
+	shout = _text("", 46, 2.3, Color("ffe08a"), 60.0); shout.visible = false
+
+const CAMO := ["multi", "desert", "wood", "wood", "night"]
+## The realistic body. The joints are empty nodes that pose() moves, and the skeleton copies them.
+func _real(hip: Node3D, lk: Dictionary, f: int, rank: int, skin: Color, hair: Color) -> void:
+	who = lk.get("body", "man"); var build: String = lk.get("build", "average"); var tall := clampf(float(lk.get("tall", 1.0)), Soldier.TALL[0], Soldier.TALL[1]); fit = Soldier.skin(who, build, tall); var k: float = fit.k
+	var at := func(n: String, p: Vector3, to: Node3D): var j := Node3D.new(); j.position = p; to.add_child(j); parts[n] = j
+	at.call("body", Vector3(0, 0.05 * k, 0), hip); at.call("head", Vector3(0, 0.55 * k, 0), parts.body)
+	for s in [["l", -1.0], ["r", 1.0]]:
+		at.call("a" + s[0], Vector3(s[1] * 0.195 * k * fit.chest, 0.46 * k, -0.01), parts.body); at.call("f" + s[0], Vector3(0, -Soldier.UP * k, 0), parts["a" + s[0]]); at.call("h" + s[0], Vector3(0, -Soldier.FORE * k, 0), parts["f" + s[0]])
+		at.call("l" + s[0], Vector3(s[1] * 0.095 * k * fit.hips, -0.02 * k, 0), hip); at.call("s" + s[0], Vector3(0, -Soldier.THIGH * k, 0), parts["l" + s[0]]); at.call("t" + s[0], Vector3(0, -Soldier.SHIN * k, 0), parts["s" + s[0]])
+	var wear: Array = ["wear", "handl", "handr", "boots", "mask", "strip", "scarf", "vest", "belt", "knees", "holster", "helmet", "goggles", "headset", "hair", "braid"]
+	if rank < 3: wear.append("pack")
+	if rank < 2: wear.append("nvg")
+	real = Soldier.body(who, build, tall, wear, CAMO[f], Color.WHITE, Color.WHITE, skin, hair); add_child(real)
+
+const JOINTS := ["hip", "body", "head", "al", "fl", "hl", "ar", "fr", "hr", "ll", "sl", "tl", "lr", "sr", "tr"]
+const PARENT := [-1, 0, 1, 1, 3, 4, 1, 6, 7, 0, 9, 10, 0, 12, 13]
+func _copy() -> void:
+	var g := []; g.resize(15)
+	for i in 15: g[i] = parts[JOINTS[i]].transform if i == 0 else g[PARENT[i]] * parts[JOINTS[i]].transform; real.set_bone_pose(i, g[i])
+
+## The simple body, for civilians.
+func _plain(mk: Callable, hip: Node3D, lk: Dictionary, f: int, rank: int, civ: int, tag: String, top: Color, leg: Color, acc: Color, skin: Color, hair: Color, hat: String) -> void:
 	var belt := Color("2b2722")
 	mk.call("pelvis", _part("pel" + tag, func(k):
 		k.taper(Vector3(0, -0.02, 0), Vector3(0.32, 0.17, 0.21), Vector2(1.04, 1.02), leg, false); k.box(Vector3(0, 0.055, 0), Vector3(0.35, 0.05, 0.235), belt, false)
@@ -131,26 +182,6 @@ func setup(pid: String, f: int, rank: int, civ := 0, nm := "", given := {}) -> v
 	for s in [["l", -1.0], ["r", 1.0]]:
 		mk.call("a" + s[0], arm, Vector3(s[1] * 0.235, 0.46, 0), body); mk.call("f" + s[0], fore, Vector3(0, -UP, 0), parts["a" + s[0]])
 		mk.call("l" + s[0], th, Vector3(s[1] * 0.095, -0.03, 0), hip); mk.call("s" + s[0], sh, Vector3(0, -THIGH, 0), parts["l" + s[0]])
-	if civ == 0:
-		var g: MeshInstance3D = mk.call("gun", weapon_mesh({"SCAR-H": "M4A1", "P90": "MP5", "M1014": "M4A1"}.get(gun_of(pid, f), gun_of(pid, f)), f), Vector3(0.05, 0.3, -0.3), body) # plain version for far away
-		g.visibility_range_begin = 28.0
-		var fine := MeshInstance3D.new() # full detail up close
-		fine.mesh = Gunsmith.get_mesh(gun_of(pid, f), f)
-		fine.visibility_range_end = 28.0
-		g.add_child(fine)
-	hitbox = Area3D.new()
-	hitbox.collision_layer = 4
-	hitbox.collision_mask = 0
-	hitbox.set_meta("person", pid)
-	var cs := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = 0.32; cap.height = 1.8
-	cs.shape = cap
-	cs.position.y = 0.92
-	hitbox.add_child(cs)
-	add_child(hitbox)
-	label = _text(nm, 40, 2.08, acc.lightened(0.3) if civ == 0 else Color("e8e8e8"), 14.0)
-	shout = _text("", 46, 2.3, Color("ffe08a"), 60.0); shout.visible = false
 
 func _text(t: String, sz: int, y: float, c: Color, far: float) -> Label3D:
 	var l := Label3D.new()
@@ -202,11 +233,14 @@ func say(t: String, sec := 4.0) -> void: shout.text = t; shout.visible = true; s
 func _reach(s: String, to: Vector3, out: Vector3) -> void:
 	var a: Node3D = parts["a" + s]
 	var d := to - a.position
-	var L := clampf(d.length(), 0.12, UP + FORE - 0.005)
+	var k: float = fit.get("k", 1.0); var UA := Soldier.UP * k if real else UP; var FA := Soldier.FORE * k if real else FORE
+	var L := clampf(d.length(), 0.12, UA + FA - 0.005)
 	d = d.normalized() if d.length() > 0.01 else Vector3.DOWN
-	var c := (UP * UP + L * L - FORE * FORE) / (2.0 * UP * L)
+	var c := (UA * UA + L * L - FA * FA) / (2.0 * UA * L)
 	var side := (out - d * out.dot(d)).normalized()
-	var el := d * UP * c + side * UP * sqrt(maxf(0.0, 1.0 - c * c))
+	var el := d * UA * c + side * UA * sqrt(maxf(0.0, 1.0 - c * c))
+	if real:
+		var hinge := side.cross(d); var bu := Soldier._along(el, hinge); a.basis = bu; parts["f" + s].basis = bu.inverse() * Soldier._along(d * L - el, hinge); return
 	var ba := _hang(el, d)
 	a.basis = ba
 	parts["f" + s].basis = ba.inverse() * _hang(d * L - el, d)
@@ -306,8 +340,10 @@ func pose(dt: float, moved: float) -> void:
 		SALUTE: w.R = Vector3(0.105, 0.79, -0.12); w.hy = 0.0; w.g = Vector3(-0.02, 0.17, -0.2); w.gr = Vector3(-0.9, 0.5, 0.2); w.kl = 0.0; w.kr = 0.0; w.tl = 0.0; w.tr = 0.0
 	if armed and not anim in [DOWN, SLEEP, DRIVE, SWIM, CHUTE, DANCE, CHEER]: # hands go where the gun is held
 		var gb := Basis.from_euler(w.gr)
-		if not anim in [TALK, SALUTE]: w.R = w.g + gb * Vector3(0.0, -0.075, 0.1)
-		if anim != TALK or sin(t * 1.1) < 0.0: w.L = w.g + gb * Vector3(-0.01, -0.045, -0.2)
+		var rel: Dictionary = fit.get("rel", {}); hold = Vector2.ZERO
+		if not anim in [TALK, SALUTE]: w.R = w.g + gb * (rel.rat if real else Vector3(0.0, -0.075, 0.1)); hold.y = 1.0
+		if anim != TALK or sin(t * 1.1) < 0.0: w.L = w.g + gb * (rel.lat + RealGuns.LEFT.get(gun_of(id, fac), Vector3.ZERO) if real else Vector3(-0.01, -0.045, -0.2)); hold.x = 1.0
+	else: hold = Vector2.ZERO
 	if ph.is_empty(): ph = w.duplicate()
 	var f := 1.0 - exp(-dt * (7.0 if anim in [DOWN, SLEEP] else 12.0))
 	for k in w:
@@ -324,6 +360,18 @@ func pose(dt: float, moved: float) -> void:
 	if armed:
 		parts.gun.position = ph.g; parts.gun.basis = Basis.from_euler(ph.gr); parts.gun.visible = not anim in [DRIVE, SLEEP, CHUTE, DANCE, CHEER]
 	_reach("l", ph.L, Vector3(-0.55, -0.8, 0.35)); _reach("r", ph.R, Vector3(0.55, -0.8, 0.35) if anim != SALUTE else Vector3(1, -0.1, 0))
+	if not real: return
+	grip = grip.lerp(hold, f); var rel: Dictionary = fit.get("rel", {})
+	for h in ["l", "r"]:
+		var free: Basis = rel[h]; var on: Basis = (parts["a" + h].basis * parts["f" + h].basis).inverse() * Basis.from_euler(ph.gr)
+		parts["h" + h].basis = Basis(free.get_rotation_quaternion().slerp(on.get_rotation_quaternion(), grip.x if h == "l" else grip.y))
+		var bend: float = ph.kl + ph.tl if h == "l" else ph.kr + ph.tr
+		parts["t" + h].rotation.x = -clampf(bend, -0.7, 0.5)
+	if anim in [IDLE, WALK, RUN, AIM, CROUCH, TALK, SALUTE, CHEER, DANCE]: # feet, or a knee, on the ground
+		var k: float = fit.k; var need := 0.0
+		for q in [[ph.tl, ph.kl], [ph.tr, ph.kr]]: need = maxf(need, maxf((cos(q[0]) * Soldier.THIGH + cos(q[0] + q[1]) * Soldier.SHIN + Soldier.ANKLE) * k, (cos(q[0]) * Soldier.THIGH + 0.07) * k))
+		hip.position.y = need + 0.02 * k + (absf(c) * 0.03 * go if run else 0.0)
+	_copy()
 
 ## Original low-poly take on each gun's silhouette, with a painted band in the military's colour.
 static func weapon_mesh(w: String, f: int) -> ArrayMesh:
