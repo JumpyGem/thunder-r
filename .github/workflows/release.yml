@@ -1,0 +1,84 @@
+name: Release
+# Every push to main builds the game, tries it on Windows, and puts it out as the newest version.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+concurrency: release
+permissions:
+  contents: read
+env:
+  GODOT: 4.5.1-stable
+  VERSION: "1.${{ github.run_number }}"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.24.x", cache: false}
+      - uses: actions/cache@v4
+        id: godot
+        with: {path: ~/godot, key: "godot-${{ env.GODOT }}"}
+      - name: Get Godot
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          u=https://github.com/godotengine/godot/releases/download/$GODOT
+          curl -fsSLO $u/Godot_v${GODOT}_linux.x86_64.zip
+          curl -fsSLO $u/Godot_v${GODOT}_export_templates.tpz
+          curl -fsSL $u/SHA512-SUMS.txt | grep -E "  Godot_v${GODOT}_(linux\.x86_64\.zip|export_templates\.tpz)$" | sha512sum -c -
+          unzip -q *_linux.x86_64.zip && mv Godot_v${GODOT}_linux.x86_64 godot
+          unzip -q -j *.tpz templates/windows_release_x86_64.exe templates/version.txt
+          rm *.zip *.tpz
+      - name: Test the launcher
+        run: cd launcher && go vet . && go test ./...
+      - name: Build
+        run: |
+          t=~/.local/share/godot/export_templates/$(cat ~/godot/version.txt); mkdir -p $t && ln -s ~/godot/windows_release_x86_64.exe $t/
+          sed -i "s/config\/version=\"dev\"/config\/version=\"$VERSION\"/" project.godot
+          ~/godot/godot --headless --import > import.log 2>&1 || true
+          LINES_MAX=200 GODOT_BIN=~/godot/godot timeout 600 ./run.sh 500 --headless --fixed-fps 60 -s tests/play.gd | tee play.log
+          grep -q "FAILS: 0" play.log
+          mkdir -p build && ~/godot/godot --headless --export-pack Windows build/Thunder.pck 2>&1 | tee export.log
+          if grep -E "SCRIPT ERROR|Parse Error" import.log export.log; then exit 1; fi
+          cd launcher
+          GOOS=windows go build -trimpath -buildvcs=false -ldflags "-H windowsgui -s -w" -o ../build/Thunder-Launcher.exe .
+          GOOS=windows go build -trimpath -buildvcs=false -ldflags "-H windowsgui -s -w -X main.base=http://127.0.0.1:8123" -o ../build/trial.exe .
+          cd .. && python3 launcher/release.py $VERSION v$VERSION ~/godot/windows_release_x86_64.exe build/Thunder.pck build/Thunder-Launcher.exe dist
+          cp build/trial.exe trial.exe
+      - uses: actions/upload-artifact@v4
+        with: {name: dist, path: "dist/", retention-days: 3}
+      - uses: actions/upload-artifact@v4
+        with: {name: trial, path: "trial.exe", retention-days: 3}
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: dist, path: "www/download/v${{ env.VERSION }}"}
+      - uses: actions/download-artifact@v4
+        with: {name: trial, path: trial}
+      - name: Install and start the game with the launcher
+        shell: pwsh
+        run: ./launcher/trial.ps1 "v$env:VERSION"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: windows-pictures, path: "shots/", retention-days: 7}
+  release:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: dist, path: dist}
+      - name: Publish
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", NOTES: "${{ github.event.head_commit.message }}"}
+        run: |
+          printf '%s\n' "$NOTES" | sed -n '1p' > notes.md
+          gh release create v$VERSION dist/* --draft --target "$GITHUB_SHA" --title "Thunder $VERSION" --notes-file notes.md
+          gh release edit v$VERSION --draft=false --latest

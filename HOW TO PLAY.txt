@@ -1,0 +1,263 @@
+THUNDER
+
+START
+UPDATING: your save is kept separately, so just replace the old folder.
+Unzip the folder, then run Thunder.exe. Windows may warn that the publisher is unknown,
+because the game is not signed. Choose "More info", then "Run anyway".
+
+  Host my world     You are Bramblestar, Commander. Friends can join while you are hosting.
+  Play on my own    Same world and same save, but nobody can join.
+  Join              Type the host's address and the first part of a name.
+
+FRIENDS JOINING
+Everyone needs the same version of the game. The game uses UDP port 24565. Either:
+  - Everyone installs Tailscale, joins the same network, and uses the host's Tailscale address, or
+  - The host forwards UDP port 24565 on their router and shares their public address.
+Allow the game through Windows Firewall when asked. The world only runs while you host, and it
+saves every minute and when you quit.
+
+CONTROLS
+  WASD move        Shift run       Ctrl crouch     Space jump      E use or hold to work
+  Mouse aim/fire   R reload        1 to 9 quick bar  G grenade       H bandage     F torch
+  Q squad orders, then 1 to 6. The mouse wheel also changes weapon.
+  J today's plan
+  Tab phone        M map           T message       V talk (45 m)   B radio       Esc settings
+  In a vehicle: C changes camera, R plays the next song.
+  Helicopter: flies like a sim, with no limit on the angles. Hold Space until it lifts off.
+    Mouse: the nose follows the gold ring. Back: nose down, lower and faster. Forward: nose up and climb.
+    W S: nose down and up. A D: roll. Keep holding to flip or roll right over. Left and Right arrows: tail.
+    Space and Ctrl: more and less power. The bar by the dial turns green at the power that just holds you up.
+    Shift: hover by itself, on and off. In a hover, Space and Ctrl go up and down, so it is good for landing.
+    Hold right click to look around without steering. C changes the view.
+    It will not save you from hills or buildings. Lots of height makes loops much safer.
+    Easier flying: phone > Settings > Helicopters.
+  Cars: W go, S brake and reverse, A/D steer, Space handbrake, C changes the view.
+    Drift: tap Space while steering with A or D, then hold W. Hold A or D for more angle, let go for less, so tapping it holds the slide.
+    Steer the other way to straighten up. Hold Space for more than a second and you spin round.
+    Fast cars also slide if you floor them and keep turning hard for a good while, sooner in the rain.
+    Gears change by themselves. The gear and the revs are shown next to your speed.
+    Burnout: stand still and hold Space and W. Add A or D for donuts. Let go of Space to launch.
+    "Loose tyres" in the phone's Settings turns off sliding from too much power.
+    Let go of A and D and the car follows the bend for you. Turn that off in the phone's Settings.
+  Jet: W/S throttle, mouse points it, A/D roll in the air and steer on the ground, Space brakes on the ground.
+
+RESCUES AND POLICE
+  Ambulance call     Treat the casualty, park the ambulance beside them, load them, stop at the base hospital.
+  Helicopter rescue  Hover below 45 m over the casualty, hold E for the basket, then land at the helipads.
+  Police             Three speeding tickets in a day, or hurting anyone in town, makes you wanted.
+                     Get away and stay hidden, or stand still to be arrested. Bail, wait, or crouch and pick the lock.
+
+YOUR MUSIC
+Phone > Music > Open the music folder. Drop in mp3, ogg or wav files.
+Each folder you make inside it becomes its own radio station.
+
+PS4 CONTROLLER
+  Plug it in with a USB cable. It works alongside the mouse and keyboard, and hints on screen change to match.
+  On foot   Left stick move (press to run), right stick look, R2 fire, L2 aim, Cross jump, Circle crouch,
+            Square reload, Triangle use, L1 grenade, R1 next weapon. D-pad: phone, bandage, squad, torch.
+  Driving   R2 go, L2 brake, left stick steer, Cross handbrake.
+  Flying    Left stick points the nose, R2 and L2 power, R1 fire, D-pad right changes weapon, Circle flares,
+            Square tower, press the left stick to pick another airfield. Right stick rolls. Helicopter: Cross hovers.
+  Menus     Left stick moves the pointer, Cross clicks, Circle closes. You still need the keyboard to type.
+  Stick speed, rumble and pull-back-to-climb are in the phone's Settings.
+
+HAVE SOME FUN (press J, then Have some fun)
+  You are taken there and brought back afterwards, and the vehicles are lent to you.
+  Street race       Drive through the yellow gates. Four tracks, and you pick the car.
+  Drift contest     90 seconds at the Drift Park near the mansion. Longer slides score more.
+                    You can also drive there any time with your own car.
+  Dogfight          Fighters with pretend bullets. Fly together against rivals, or against each other.
+  Mansion party     Music, dancing and cake on the back lawn. Press E on the dance floor.
+                    There is one every third evening at 7 anyway.
+  When one player starts something, everyone else has 25 seconds to press J and join in.
+
+THE TOWNS
+  A high street with shops, cafes, a bank, a cinema, a school, a church and a town hall, a square,
+  parks and rows of houses with gardens. Upstairs floors are just for show.
+
+WHAT TO DO (press J)
+  Firestar runs the day. Press J to see what is about to leave, click Join and follow the gold marker.
+  Air patrol       Ride in the helicopter for a loop around the base.
+  Border drive     Ride in the 4x4 out to the border track and back.
+  Supply convoy    Ride to town and back in the truck.
+  Squad training   Exercises on the yard, then ten targets on the range.
+  Fighter patrol   For pilots and commanders: take any aircraft up and stay near the two fighters for a minute.
+  If you have joined, they wait a while for you to get in. The same page has jobs you can do alone.
+
+BEING COMMANDER (phone, then Command)
+  Click a person, then click what they should do. That is all it takes. The page shows what everyone is up to.
+  Below that you can change their role, rank and pay. "Money and pay" and "Other militaries" are separate tabs.
+  Firestar hands out jobs and patrols by himself. "Take over yourself" stops that; the same button turns it back on.
+
+WHEN AIRCRAFT GO WRONG
+  Hold E in the air to jump out. Space opens the parachute (it opens by itself near the ground), W A S D steers it.
+  An aircraft with nobody flying it comes down and explodes. A new one is back at its parking place a minute later.
+  Tail rotor gone: the helicopter spins. Hold Space to slow the fall and you can live through the landing.
+  Engine out in a plane: keep the nose just below level, glide to flat ground, or jump.
+
+BRAMBLESTAR'S GARAGE
+  You wake up at the mansion. Your cars are out front and your helicopter is on the pad beside the house.
+  Phone > My cars: "Bring it here" delivers any car or helicopter you own to wherever you are.
+  The car dealership in town sells 28 vehicles: everyday cars, supercars, bikes, off-roaders, and
+  vans, lorries, a 16-seat bus and a fire engine. Off-roaders and the dirt bike are quicker on grass and sand.
+  Phone > Map or My cars: "Nearest helicopter" and "Nearest jet or plane" guide you to one.
+
+FLYING A PLANE (simple flying, on from the start)
+  Point the mouse where you want to fly (the gold ring) and the plane goes there. Small, slow moves work best.
+  Shift makes it fly straight and level. Press it whenever you get muddled.
+  Hold W to go faster or S to slow down. Let go and it keeps that speed by itself.
+  The arrow keys steer too, if you would rather not use the mouse.
+  Phone > Settings > Planes has two harder ways to fly: Quick turns faster with the mouse, and Real is all up to you.
+  W goes faster   S slows down   A D roll (steer on the ground)   C cockpit or outside view   L (or click the mouse wheel) to look around, and again to face forward   Y talk to the tower
+  1. Sit in a plane by the hangars and press Y. Hold W to roll along the yellow line, steer with A D, let go of W to stop.
+  2. At the hold line stop and press Y. Turn on to the runway and hold W. It lifts off by itself.
+  3. To land, press Y in the air and point the mouse at each marker. When the tower clears you to land,
+     leave the mouse and keys alone: it lines up, slows down and lands.
+  Hold A or D to roll right over, as many times as you like. Let go and it levels out by itself.
+  Mouse back dives, mouse forward climbs.
+  Wheels and flaps work by themselves, and it will not stall or fly into the ground.
+  The fighter turns hard and climbs or dives steeply. It turns tightest at medium speed, so ease off W before a sharp turn.
+
+THE WAR MAP (open War on your phone, or M for the map)
+  Outposts (O), radar sites (R) and fuel depots (F) stand along the borders. The map shows whose land is whose.
+  To take one, clear out the soldiers and stand in the ring by the flag. You need to be at war with whoever holds it.
+  Radar shows enemy aircraft on your map. Without a fuel depot, a military sends up far fewer jets.
+  The enemy attacks your places too. You get about three minutes' warning, and $1500 if you help to hold one.
+  The commander can send a squad or bombers from the War page.
+
+TWO OF YOU TOGETHER
+  Passengers can always look around, in anything. The Viper twin-seat is a fighter with a back seat: one is parked at
+  the base and two at Stormwing. Whoever is in the back can mark targets with Z, and K hands them the controls.
+  Get into a tank, the army helicopter or the attack helicopter second and you are the gunner.
+  The driver or pilot keeps driving. In the attack helicopter the pilot still has rockets and missiles.
+  K hands the controls to the person next to you, even in the air. You then swap jobs.
+  Z marks what you are looking at. Your team sees it on screen and on the map for 90 seconds.
+  When a friend destroys what you marked, or you destroy something together, you both get $500.
+
+MEDALS, RANK AND PAINT
+  Phone > Medals shows your medals, what the next one needs, and your points towards the next rank.
+  When somebody has enough points Firestar puts them forward. The commander promotes them on the same page.
+  Buy paint for your aircraft there. Some colours need aircraft shot down first. Whatever you fly wears
+  your colours, with a mark by the cockpit for every aircraft you have shot down.
+
+HOW MUCH HAPPENS
+  Raids, attacks on outposts and surprises take turns, with quiet time in between.
+  The commander can choose Calm, Normal or War in the phone's Settings. It starts on Calm.
+
+SURPRISES
+  Now and then something may happen. Orange marks show where.
+  Ambush          Soldiers by the road when you are driving. Fight them off.
+  Pilot down      Get there before the enemy, hold E to help them up, and bring them back to base.
+  Spy             Somebody in our uniform is in the base. Hold E on soldiers to check their papers.
+  Power cut       Reset the three breaker boxes. If a spy gets away, they cut the power as they leave.
+  The commander can turn these off in the phone's Settings.
+
+DAMAGE THAT STAYS
+  Bombs, rockets and shells wreck hangars, towers, radars and runways, and they stay wrecked until they are mended.
+  Three holes shut a runway. Without a tower nobody answers the radio. Without silos there are no missile launches.
+  The engineers mend things slowly. Hold E next to the damage to help, for $150 a time.
+  The Boar carries 8 bombs: press 2, put the green circle on the target and click.
+
+FLYING SCHOOL (press J, then Flying school)
+  Five short lessons: taking off, diving and rolling, landing, dogfighting and helicopters.
+  The game tells you what to press, one step at a time. You cannot break anything, and each one pays $1000 the first time.
+  Pass all five and you have your wings: you may fly your military's planes and helicopters, whatever your job is.
+
+DOGFIGHTS (main menu)
+  A quick battle that has nothing to do with your world or your save. Pick a jet and a game, and go.
+  10 vs 10            Pick how many kills win.
+  Protect the bomber  Keep the enemy off a big slow bomber until it gets home. Planes you shoot down stay away for a while.
+  Waves               Eight waves, each harder than the last. Everyone shares the same lives.
+  Empty places are filled by the computer, and friends can join if you let them.
+  J changes your jet or side, or takes you back to the main menu. If you are shot down you are soon back in the air.
+
+THE JETS
+  Fighter jet            Good at everything         Viper light fighter   Small, turns tightest, 4 missiles
+  Arrow interceptor      Fastest, 8 missiles        Titan heavy fighter   Tough, 10 missiles
+  Shade stealth jet      Hard to lock on to         Boar ground attacker  Slow and tough, big gun and rockets for ground targets
+
+STORMWING AIR STATION AND THE AIRPORT
+  Stormwing is Thunder's big airfield, just south-east of the base: two runways and all the different jets.
+  Thunder Island Airport is by Fourtrees. Anyone can land there. Airliners come and go all day.
+  Phone > Map has a button that guides you to each one.
+  In the air, press O until the airfield you want shows on screen, then Y to ask its tower to land.
+
+THE TOWER AND AIR TRAFFIC
+  One end of the runway is in use at a time, and only one aircraft may be on it. The tower decides who is next.
+  Press Y at the hold line once. If someone is landing or taking off, wait there and the tower clears you by itself.
+  When you ask to land, other aircraft hold on the ground or are sent round again to make room for you.
+  If your plane is badly damaged when you call, everybody else holds and the runway is yours.
+  Fighters and cargo planes visit every base, park on the apron for a minute or two, and leave again.
+  During an air raid no new flights set off, so the fighters can get up.
+
+DRIVERS AND ROADS
+  Drivers keep right, keep their distance, take turns at junctions, go round parked vehicles and pull over for the police.
+  Every town has a ring road, so you can go round it without driving through the middle.
+
+PEOPLE (host only)
+  Tab, then People. "Play as" swaps you into that character, any military. They carry on alone when you swap back.
+  You can also swap by talking to someone and choosing "Play as". It will not work if they are hurt, flying or played by a friend.
+  "Edit" changes a name, rank, job, hair, headgear, skin, eyes, who they are married to, where they live and what they say.
+  To add someone new, pick a military and type a name at the bottom of the list.
+
+BORDERS
+  Every military has patrols walking its border. Allies wave. Neutral patrols warn you once, so leave.
+  Enemies at war shoot on sight, and a second squad comes to help them.
+
+INVENTORY
+  The bar at the bottom of the screen is your quick bar. Press 1 to 9 to use what is in each slot.
+  Press I for your inventory. Click something to see what it does, use it, or give it to a player next to you.
+  Drag things onto the quick bar to put them on a number. Right-click a slot to empty it.
+  Tab opens the phone, with everything else on it. F1 shows every key.
+
+FIGHTING WITH A SQUAD
+  Press Q, then 1 to call nearby soldiers to you. Everyone can lead two, and higher ranks lead up to six.
+  2 follow   3 hold where I'm looking   4 attack where I'm looking   5 fall back to me   6 send them home
+  Your squad is listed on the left with their health and has green arrows over their heads.
+  Both sides use cover, cover each other while moving, go round the side, throw grenades and pull back when
+  they are losing. Watch for the GRENADE warning, and move if shots keep hitting your cover.
+
+GUNS
+  Buy them at an armoury or a gun shop. Phone > My guns shows each one and lets you paint it or fit a silencer.
+  SCAR-H: hits hard, small magazine       P90: 50 rounds, very fast, best up close
+  M1014: shotgun, loads shell by shell    M82: huge sniper, also good against vehicles
+  Desert Eagle: slow but powerful pistol
+  With a silencer, enemies more than about 20 metres away do not hear you.
+
+SOUND
+  Phone > Sound has a separate volume for guns, engines, sirens, footsteps, weather, voices, the tower, music and alerts.
+
+SHOOTING FROM A PLANE (with "Easy flying" on)
+  Small mouse moves nudge the nose. Big ones make a hard turn.
+  Hold right click to zoom in. The nose then goes right onto the marker, so your guns hit what you point at.
+
+REALISTIC FLYING (turn off "Easy flying" in Settings)
+  W S power (it stays where you leave it)   Mouse forward or Up arrow raises the nose, back lowers it
+  A D or mouse sideways roll   A D steer on the ground   Left Right arrows work the tail in the air
+  Space brakes   G landing gear   F flaps (up, half, full)   Y talk to the tower   C change view
+  1. Sit in a plane by the hangars and press Y. Follow the yellow line and stop at the hold line.
+  2. Press Y again. Once cleared, line up, hold Space, push the power up with W, then let go of Space.
+  3. Push the mouse forward at the speed the tower gives you. Then G for the gear and F until the flaps are up.
+  4. To land, press Y in the air. Fly to the yellow marker and do what the tower says.
+  5. Near the ground, cut the power and raise the nose a little. Land gently, then hold Space.
+  If the nose points into the hangar, hold S with the power at zero to be pushed back.
+  The four lights by the runway: two white and two red is right. More white is too high, more red is too low.
+  "STALL" means you are too slow: nose down, full power.
+  The fighter is quick and light. The cargo plane is heavy, rolls slowly and needs most of the runway.
+  Settings has the switch for which way the mouse climbs and for the tower's voice.
+
+WEAPONS ON TANKS, JETS AND HELICOPTERS
+  1 2 3 pick a weapon, click to fire, X drops flares. What you have left is shown bottom right.
+  Fighter: cannon, 6 missiles, flares. Attack helicopter: cannon, rockets, 4 missiles, flares.
+  Army helicopter: nose gun, flares. Cargo plane: flares. Tanks: shells and a machine gun.
+  Cannon: put the red dot over the ring, not over the enemy. The dot is where they will be.
+  Missiles: keep the enemy in front of you until the circle says LOCKED, then click.
+  "MISSILE" flashing: press X and turn hard. Missiles really do hit now, so do not fly straight and wait.
+  Tank: aim with the mouse. The green ring shows where the barrel really points, so wait for it to catch up.
+  Rearm: park at the aircraft's own spot or near a workshop and hold E. Fuel is filled too.
+
+ENEMY PLANES
+  A military at war with yours sends fighters over your base now and then. You hear the siren and Firestar scrambles jets.
+  Press J and join Intercept to help. Each plane you shoot down pays $900, and the job pays extra.
+  Fly near an enemy base and its guns and fighters come for you.
+  J also has Cargo flight: ride along in the big plane for a loop over the island.

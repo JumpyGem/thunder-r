@@ -1,0 +1,31 @@
+config_version=5
+[application]
+config/name="Thunder"
+config/version="dev"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.5","GL Compatibility")
+[audio]
+driver/enable_input=true
+general/text_to_speech=true
+[autoload]
+D="*res://scripts/data.gd"
+W="*res://scripts/worldgen.gd"
+G="*res://scripts/game.gd"
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+[physics]
+3d/physics_engine="Jolt Physics"
+jolt_physics_3d/limits/max_bodies=40000
+common/physics_interpolation=false
+[rendering]
+limits/opengl/max_lights_per_object=24
+limits/opengl/max_renderable_lights=64
+renderer/rendering_method="gl_compatibility"
+textures/vram_compression/import_etc2_astc=false
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=4096
+[threading]
+worker_pool/low_priority_thread_ratio=0.5
