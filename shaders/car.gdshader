@@ -1,7 +1,7 @@
 shader_type spatial;
 // Everything solid on a car, in one go. Vertex colour red says what a piece is made of (the list is IDS in art/blender/forge.py), green is how much sky it sees.
 uniform vec3 paint : source_color = vec3(0.3); uniform vec3 paint2 : source_color = vec3(0.05); uniform vec3 trim : source_color = vec3(0.05); uniform vec3 caliper : source_color = vec3(0.4, 0.02, 0.01); uniform float flake = 0.0;
-uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic; uniform float mud = 0.0; uniform float dust = 0.15; uniform float wear = 0.0; uniform float brow = 9.0;
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic; uniform float mud = 0.0; uniform float dust = 0.15; uniform float wear = 0.0; uniform float brow = 9.0; uniform float wheelx = -0.36; uniform float camo = 0.0;
 instance uniform float lit = 0.0; instance uniform float muck = 0.0;
 instance uniform float hurt = 0.0;
 // Crumpled by crashes: the ends fold in first, and it always folds the same way.
@@ -32,15 +32,20 @@ void fragment() {
 		case 14: col = paint2; ro = 0.34; ct = 1.0; break;
 		case 15: col = trim; ro = 0.55; dirt = 0.2; break;
 		case 16: { // the middle screen shows a map with tiles beside it, the one behind the wheel a row of gauge marks
-			col = vec3(0.006); ro = 0.12; ct = 1.0; dirt = 0.0; vec2 q = op.xy; vec3 g = vec3(0.004, 0.006, 0.009); float soft = fwidth(q.x) + 0.0004;
-			if (op.x > -0.14) { vec2 r = vec2(q.x * 0.9 + q.y * 0.5, q.y * 0.9 - q.x * 0.35) * 26.0; float road = 1.0 - smoothstep(0.05, 0.05 + soft * 26.0, min(abs(fract(r.x) - 0.5), abs(fract(r.y * 0.8) - 0.5))); g += step(op.x, 0.07) * (vec3(0.010, 0.018, 0.022) + road * vec3(0.10, 0.11, 0.12)); vec2 t = fract(q * vec2(18.0, 24.0)); g += step(0.075, op.x) * step(0.14, t.x) * step(t.x, 0.86) * step(0.2, t.y) * step(t.y, 0.8) * mix(vec3(0.02, 0.05, 0.08), vec3(0.07, 0.05, 0.03), fract(floor(q.y * 24.0) * 0.5) * 2.0); }
+			col = vec3(0.006); ro = 0.12; ct = 1.0; dirt = 0.0; vec2 q = op.xy - vec2(wheelx + 0.36, 0.0); vec3 g = vec3(0.004, 0.006, 0.009); float soft = fwidth(q.x) + 0.0004;
+			if (q.x > -0.14) { vec2 r = vec2(q.x * 0.9 + q.y * 0.5, q.y * 0.9 - q.x * 0.35) * 26.0; float road = 1.0 - smoothstep(0.05, 0.05 + soft * 26.0, min(abs(fract(r.x) - 0.5), abs(fract(r.y * 0.8) - 0.5))); g += step(q.x, 0.07) * (vec3(0.010, 0.018, 0.022) + road * vec3(0.10, 0.11, 0.12)); vec2 t = fract(q * vec2(18.0, 24.0)); g += step(0.075, q.x) * step(0.14, t.x) * step(t.x, 0.86) * step(0.2, t.y) * step(t.y, 0.8) * mix(vec3(0.02, 0.05, 0.08), vec3(0.07, 0.05, 0.03), fract(floor(q.y * 24.0) * 0.5) * 2.0); }
 			else { float u = (q.x + 0.36) / 0.13; float n = abs(fract(u * 9.0) - 0.5); g += (1.0 - smoothstep(0.05, 0.05 + soft * 70.0, 0.5 - n)) * vec3(0.20, 0.21, 0.22) * step(0.25, abs(u)) + step(abs(u), 0.2) * vec3(0.02, 0.05, 0.06); }
 			glow = g * (1.1 + lit); break; }
 		case 17: col = vec3(0.010); ro = 0.12; ct = 1.0; break;
 		case 18: col = caliper; ro = 0.3; ct = 0.6; break;
 		case 22: col = vec3(0.40, 0.385, 0.36) * (0.94 + 0.06 * fract(sin(dot(floor(op.xz * 500.0), vec2(12.98, 78.23))) * 43758.5)); ro = 0.95; dirt = 0.0; break;
+		case 21: col = vec3(0.9, 0.42, 0.04); ro = 0.5; glow = vec3(1.0, 0.42, 0.03) * 1.6; dirt = 0.0; break;
+		case 23: col = vec3(0.42, 0.25, 0.115); ro = 0.9; dirt = 0.3; break;
+		case 24: col = vec3(0.60, 0.61, 0.60); ro = 0.42; break;
+		case 25: col = vec3(0.010, 0.06, 0.42); ro = 0.10; ct = 1.0; glow = vec3(0.02, 0.12, 0.9) * (0.25 + lit); dirt = 0.4; break;
 		case 19: col = vec3(0.022) * (mod(floor(op.x * 90.0 + op.y * 90.0) + floor(op.z * 90.0), 2.0) < 0.5 ? 1.5 : 0.7); ro = 0.3; ct = 1.0; break;
 	}
+	if (camo > 0.0 && (id == 0 || id == 10)) { vec3 cw = pow(abs(normalize(on)), vec3(4.0)); cw /= cw.x + cw.y + cw.z; float cn = tri(op * 0.16 + 0.37, cw) * 0.8 + tri(op * 0.5 + 0.1, cw) * 0.2; col = mix(col, paint2 * (id == 10 ? 0.8 : 1.0), smoothstep(0.50, 0.515, cn) * camo); }
 	dirt *= 1.0 - 0.92 * indoors; if (indoors > 0.5 && id == 1) { float hi = smoothstep(brow, brow + 0.05, op.y) * step(0.22, abs(op.x)); col = mix(vec3(0.085, 0.082, 0.078), vec3(0.40, 0.385, 0.36), hi); ro = mix(0.75, 0.92, hi); } // soft-touch plastic, and pale trim round the windows from the shoulder up
 	vec3 w = pow(abs(normalize(on)), vec3(4.0)); w /= w.x + w.y + w.z; float a = tri(op * 0.55, w); float b = tri(op * 2.3 + 0.3, w); float c = tri(op * 9.0 + 0.7, w);
 	bool wheel = id == 2 || id == 9; float h = wheel ? 0.35 : op.y;

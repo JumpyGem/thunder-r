@@ -60,9 +60,10 @@ def plate(outer, holes=(), t=0.02, bev=0.004, f=None, cuts=(), m="paint", part="
             no = Vector((1, 0, 0)) if ax == 'u' else Vector((0, 1, 0))
             bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=no * v, plane_no=no, dist=1e-6)
     if m in ("paint", "paint2") and f: # an even net of points, so that light runs smoothly over big panels
+        gs = grid or 0.09
         for ax in (0, 1):
             lo = min(v.co[ax] for v in bm.verts); hi = max(v.co[ax] for v in bm.verts); no = Vector((1, 0, 0)) if ax == 0 else Vector((0, 1, 0))
-            for k in range(math.ceil(lo / 0.09), math.floor(hi / 0.09) + 1): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=no * (k * 0.09 + 0.0013), plane_no=no, dist=1e-6)
+            for k in range(math.ceil(lo / gs), math.floor(hi / gs) + 1): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=no * (k * gs + 0.0013), plane_no=no, dist=1e-6)
     # Put every face the right way out while the shape is still flat, then allow for f turning it inside out.
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update()
     bad = [q for q in bm.faces if abs(q.normal.z) > 0.9 and q.normal.z * q.calc_center_median().z < 0]
@@ -159,7 +160,7 @@ def picture(path, eye, look, lens=50, size=(1600, 900), samples=48):
     c = bpy.data.cameras.new("c"); c.lens = lens; co = bpy.data.objects.new("c", c); s.collection.objects.link(co); co.location = eye; co.rotation_euler = (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_euler(); s.camera = co
     s.view_settings.view_transform = 'AgX'; s.render.resolution_x, s.render.resolution_y = size; s.render.filepath = path; s.render.image_settings.file_format = 'JPEG'; bpy.ops.render.render(write_still=True)
 
-IDS = ["paint", "plastic", "rubber", "steel", "bright", "red", "amber", "seat", "under", "rim", "canvas", "plate", "lens", "lamp", "paint2", "leather", "screen", "gloss", "caliper", "carbon", "glass", "tint", "lining"]
+IDS = ["paint", "plastic", "rubber", "steel", "bright", "red", "amber", "seat", "under", "rim", "canvas", "plate", "lens", "lamp", "paint2", "leather", "screen", "gloss", "caliper", "carbon", "glass", "led", "lining", "card", "cream", "blue"]
 def finish_car(out, origins={}, gone=("glass",)):
     """Like finish(), but every part becomes one surface. Vertex colour red says which material (see IDS and shaders/car.gdshader), green is how open to the sky it is."""
     import numpy as np

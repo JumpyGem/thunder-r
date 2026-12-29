@@ -139,6 +139,7 @@ func setup(v: Dictionary) -> void:
 		else: add_child(mi)
 		if nm.begins_with("k") or nm in ["sw", "tracks"]: mi.visibility_range_end = 260 if nm != "tracks" else 900
 		if nm == "flame": mi.visible = false; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if nm == "glass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # its shadow came out as speckles all over the inside
 		if nm == "sw": mi.basis = Basis(Vector3.RIGHT, -0.4)
 		parts[nm] = mi
 	if spec.has("mil"):
@@ -247,6 +248,9 @@ static func _build(model: String, f: int, coat := "Standard") -> Dictionary:
 	if Milsmith.S.has(model):
 		out = Milsmith.build(model, col, c2, coat != "Standard")
 		if Realair.has(model): Realair.build(model, out, col, c2, coat != "Standard")
+		if Realcar.has(model): # new bodywork, wheels and cab; blue lights that flash stay as they were
+			for q in out.keys(): if not String(q).begins_with("bar_"): out.erase(q)
+			out.merge(Realcar.build(model, col, c2), true)
 		return out
 	if Realcar.has(model): out = Realcar.build(model, col)
 	elif Carsmith.S.has(model): out = Carsmith.build(model, col)
