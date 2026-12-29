@@ -7,9 +7,9 @@ func _init() -> void:
 	var G = root.get_node("G"); var W = root.get_node("W"); root.disable_3d = true
 	G.save_path = "user://si%d.save" % OS.get_process_id()
 	var M = load("res://main.tscn").instantiate(); root.add_child(M); await process_frame
-	G.host_world(false); G.s.auto = false; var P = M.player; P.easy = true; P.simple = true
+	G.host_world(false); G.s.auto = false; var P = M.player; P.set_gyro(0)
 	var cs := OS.get_environment("PLANE")
-	var v = G.s.vehicles.values().filter(func(x): return x.model == cs and x.fac == 0 and not M.occupied(x.id))[0]
+	var v = G.s.vehicles.values().filter(func(x): return x.model == (cs if cs != "" else "Fighter jet") and x.fac == 0 and not M.occupied(x.id))[0]
 	P.teleport(v.pos + Vector3(0, 0.3, 4)); G.m().pos = v.pos + Vector3(0, 0.3, 4)
 	for i in 900: await process_frame; if P.placed: break
 	for i in 30: await physics_frame
@@ -29,7 +29,7 @@ func _init() -> void:
 	for simple in ([] if OS.get_environment("PART") == "keys" else [OS.get_environment("PART") != "quick"]):
 		var hit := 0; var off := 0.0; var rock := 0.0; var steps := 0; var low := 9999.0
 		for run in 2:
-			seed(11 + run); P.simple = simple; await put.call(700.0, 115.0); var from: Vector3 = n.global_position
+			seed(11 + run); P.set_gyro(0 if simple else 1); await put.call(700.0, 115.0); var from: Vector3 = n.global_position
 			var seen := []; var lb := 0.0; var pre := Vector3.ZERO
 			for r in 5:
 				var ring: Vector3 = from + Vector3((r + 1) * 1100.0, [60, -80, 90, 0, -60][r], [150, -250, 200, -150, 250][r]); var best := 9999.0
