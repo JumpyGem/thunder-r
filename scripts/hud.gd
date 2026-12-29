@@ -172,14 +172,15 @@ func _menu() -> void:
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	menu.add_child(v)
-	var em := TextureRect.new(); em.texture = D.emblem(0); em.custom_minimum_size = Vector2(110, 110); em.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; em.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT; v.add_child(em)
+	var em := TextureRect.new(); em.texture = D.emblem(0); em.custom_minimum_size = Vector2(76, 76); em.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; em.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT; v.add_child(em)
 	label("THUNDER R", v, 62, GOLD)
 	label("Version %s" % ProjectSettings.get_setting("application/config/version", "dev"), v, 14, DIM)
 	label("Five militaries. One tense border.", v, 18, Color("a9b0b2"))
 	button("Host my world (play as Bramblestar)", func(): _start(G.host_world.bind(true)), v)
 	button("Play on my own", func(): _start(G.host_world.bind(false)), v)
 	button("My character", my_look, v)
-	button("Dogfights", _arena_menu, v)
+	var two := row(v); button("Dogfights", _arena_menu, two)
+	button("Checkpoint (test)", func(): menu_error("Loading the checkpoint..."); await get_tree().process_frame; await get_tree().process_frame; G.main = null; get_tree().change_scene_to_file("res://checkpoint.tscn"), two)
 	if G.has_save():
 		var ng := {"sure": false}
 		ng.b = button("New game", func():
