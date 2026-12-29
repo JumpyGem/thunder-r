@@ -19,8 +19,11 @@ saves every minute and when you quit.
 CONTROLS
   WASD move        Shift run       Ctrl crouch     Space jump      E use or hold to work
   Mouse aim/fire   R reload        1 to 9 quick bar  G grenade       H bandage     F torch
+  X lie down or get up (or hold Ctrl). You can crawl lying down, and your gun kicks less.
+  Hold Alt with A or D to lean left or right.
   Q squad orders, then 1 to 6. The mouse wheel also changes weapon.
   J today's plan
+  Graphics are in the phone's Settings: Low for a slower computer, Ultra for the sharpest sky and trees.
   Tab phone        M map           T message       V talk (45 m)   B radio       Esc settings
   In a vehicle: C changes camera, R plays the next song.
   Helicopter: flies like a sim, with no limit on the angles. Hold Space until it lifts off.
@@ -38,6 +41,7 @@ CONTROLS
     Gears change by themselves. The gear and the revs are shown next to your speed.
     Burnout: stand still and hold Space and W. Add A or D for donuts. Let go of Space to launch.
     "Loose tyres" in the phone's Settings turns off sliding from too much power.
+    Driving off the road makes cars and trucks muddy. Driving in rain or parking at a workshop cleans them.
     Let go of A and D and the car follows the bend for you. Turn that off in the phone's Settings.
   Jet: W/S throttle, mouse points it, A/D roll in the air and steer on the ground, Space brakes on the ground.
 
