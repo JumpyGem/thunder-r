@@ -20,7 +20,7 @@ static func setup() -> void:
 		Vehicle.assist = c.get_value("play", "assist", true); Vehicle.loose = c.get_value("play", "loose", true); Player.invert_y = c.get_value("play", "backdown", true)
 		Player.easy = c.get_value("play", "easy", true); Player.simple = c.get_value("play", "simple", true); Player.tilt = c.get_value("play", "tilt", true); Player.sim = c.get_value("play", "sim", true); Pad.speed = c.get_value("play", "padspeed", 1.0); Pad.flip = c.get_value("play", "padflip", false); Pad.rumble = c.get_value("play", "rumble", true); Atc.speak = c.get_value("play", "speak", true)
 		var lk = c.get_value("me", "look", {}); mine = Looks.clean(lk) if lk is Dictionary else {}
-		Look.quality = clampi(int(c.get_value("look", "quality", -1)), -1, 2)
+		Look.quality = clampi(int(c.get_value("look", "quality", -1)), -1, 3)
 	for k in vol: set_volume(k, vol[k])
 
 static func bus(sound: String) -> String: return OF.get(sound, "Alerts")

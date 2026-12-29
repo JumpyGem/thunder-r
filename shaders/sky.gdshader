@@ -21,6 +21,7 @@ uniform float stars = 0.0;
 uniform float disc = 60.0;
 uniform float tick = 0.0;
 uniform float grain = 1.0;
+uniform bool full = false; // clouds at full size, one ray for every pixel of the screen
 uniform bool direct = false; // the simple renderer cannot draw the clouds at half size
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 const float LO = 1300.0; const float HI = 3300.0;
@@ -62,9 +63,9 @@ vec4 clouds(vec3 d, float jit, int count) {
 }
 void sky() {
 	if (AT_CUBEMAP_PASS) { vec4 c = clouds(EYEDIR, 0.5, 14); COLOR = mix(air(EYEDIR), c.rgb, c.a); }
-	else if (AT_HALF_RES_PASS) { vec4 c = clouds(EYEDIR, 0.5 + (fract(hash(FRAGCOORD.xy + vec2(0.7)) + tick * 0.618) - 0.5) * grain, steps); COLOR = c.rgb; ALPHA = c.a; }
+	else if (AT_HALF_RES_PASS) { if (full) { COLOR = vec3(0.0); ALPHA = 0.0; } else { vec4 c = clouds(EYEDIR, 0.5 + (fract(hash(FRAGCOORD.xy + vec2(0.7)) + tick * 0.618) - 0.5) * grain, steps); COLOR = c.rgb; ALPHA = c.a; } }
 	else {
-		vec3 c = air(EYEDIR); float s = dot(EYEDIR, sun_dir); vec4 cl = direct ? clouds(EYEDIR, hash(FRAGCOORD.xy), 14) : HALF_RES_COLOR;
+		vec3 c = air(EYEDIR); float s = dot(EYEDIR, sun_dir); vec4 cl = direct ? clouds(EYEDIR, hash(FRAGCOORD.xy), 14) : (full ? clouds(EYEDIR, 0.5 + (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * grain, steps) : HALF_RES_COLOR);
 		if (stars > 0.01 && EYEDIR.y > 0.0) { vec2 g = vec2(atan(EYEDIR.z, EYEDIR.x) * 95.0, asin(EYEDIR.y) * 95.0); vec2 id = floor(g); float hs = hash(id); vec2 o = vec2(hash(id + 7.1), hash(id + 3.7)) * 0.7 + 0.15; float d = length((g - id - o) * vec2(cos(asin(EYEDIR.y)), 1.0)); c += vec3(0.8, 0.88, 1.0) * step(0.80, hs) * smoothstep(0.11, 0.0, d) * stars * pow(hash(id + 1.3), 3.0) * 0.9 * smoothstep(0.0, 0.2, EYEDIR.y); }
 		if (EYEDIR.y > 0.02) { vec2 q = EYEDIR.xz / (EYEDIR.y + 0.12); float ci = texture(weather, q * vec2(0.05, 0.16) + 0.2).r * texture(weather, q * vec2(0.21, 0.55)).r; c = mix(c, lift * 1.7 + sun_col * 0.25, smoothstep(0.24, 0.62, ci) * high * smoothstep(0.02, 0.22, EYEDIR.y)); }
 		c += sun_col * smoothstep(0.99990, 0.99997, s) * disc;

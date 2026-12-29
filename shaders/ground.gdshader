@@ -12,7 +12,7 @@ void lay(inout vec3 c, inout vec3 q, inout float ao, float w, vec2 p, float laye
 void fragment() {
 	vec2 p = wp.xz; vec2 dx = dFdx(p); vec2 dy = dFdy(p); float dist = length(VERTEX); vec3 N = normalize(wn);
 	float n1 = texture(noise, p * 0.0043).r; float n2 = texture(noise, p * 0.031).r; float n3 = texture(noise, p * 0.23).r; float e = (n2 - 0.5) * 0.7 + (n3 - 0.5) * 0.5;
-	vec3 tint = pow(COLOR.rgb, vec3(2.2)); tint = mix(vec3(dot(tint, vec3(0.3, 0.6, 0.1))), tint, 1.05 - UV.y * 0.25) * mix(0.68, 0.60, smoothstep(0.0, 0.12, tint.g - tint.r)) * mix(1.0, 1.35, UV.y) * mix(0.70, 1.25, n1) * mix(0.88, 1.12, n2); tint = mix(tint, tint * vec3(1.28, 1.08, 0.72), smoothstep(0.45, 0.75, n1 * 0.5 + n2 * 0.5) * 0.4);
+	vec3 tint = pow(COLOR.rgb, vec3(2.2)); tint = mix(vec3(dot(tint, vec3(0.3, 0.6, 0.1))), tint, 0.86 - UV.y * 0.2) * vec3(1.10, 0.98, 0.84) * mix(0.68, 0.60, smoothstep(0.0, 0.12, tint.g - tint.r)) * mix(1.0, 1.35, UV.y) * mix(0.70, 1.25, n1) * mix(0.88, 1.12, n2); tint = mix(tint, tint * vec3(1.28, 1.08, 0.72), smoothstep(0.45, 0.75, n1 * 0.5 + n2 * 0.5) * 0.4);
 	float far = smoothstep(8.0, 70.0, dist); vec3 c = vec3(0.0); vec3 q = vec3(0.5, 0.5, 0.9); float ao = 1.0;
 	lay(c, q, ao, 1.0, p, 0.0, 0.34, 0.12, tint, far, dx, dy);
 	float leaf = smoothstep(0.40, 0.62, UV.x * 0.75 + e * 0.9); lay(c, q, ao, leaf, p, 1.0, 0.36, 0.55, tint, far, dx, dy);

@@ -8,4 +8,4 @@ void vertex() {
 	if (lawn) { float d = length(w.xz - CAMERA_POSITION_WORLD.xz); VERTEX.y *= smoothstep(reach, reach * 0.72, d); }
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.55));
 }
-void fragment() { if (!FRONT_FACING) NORMAL = -NORMAL; vec3 c = COLOR.rgb; if (lawn) c *= mix(0.42, 1.35, up); ALBEDO = c; ROUGHNESS = 0.85; SPECULAR = 0.04; BACKLIGHT = c * 0.8; AO = lawn ? mix(0.45, 1.0, up) : 1.0; AO_LIGHT_AFFECT = 0.5; }
+void fragment() { if (!FRONT_FACING) NORMAL = -NORMAL; vec3 c = COLOR.rgb; if (lawn) { c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.78) * vec3(1.16, 0.98, 0.80); c *= mix(0.42, 1.30, up); } ALBEDO = c; ROUGHNESS = 0.85; SPECULAR = 0.04; BACKLIGHT = c * 0.8; AO = lawn ? mix(0.45, 1.0, up) : 1.0; AO_LIGHT_AFFECT = 0.5; }
