@@ -153,6 +153,7 @@ func setup(v: Dictionary) -> void:
 			q.position = Vector3(s * (off + 0.02), 1.15 if kind != "jet" else 1.7, 0.6)
 			if kind == "heli": var dp: Vector3 = Helismith.S[model].decal; q.position = Vector3(s * (dp.x + 0.03), dp.y, dp.z)
 			q.rotation.y = s * PI / 2
+			if Realair.has(model) and kind == "jet" and not spec.has("cargo"): q.transform = Transform3D.IDENTITY; q.mesh = Realair.badge(model, s, [parts.get("canopy"), parts.get("hull")])
 			add_child(q)
 	if not shapes.has(model): shapes[model] = _shapes()
 	for e in shapes[model]:

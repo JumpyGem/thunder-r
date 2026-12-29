@@ -29,6 +29,7 @@ void fragment() {
 		case 11: col = vec3(0.62, 0.63, 0.62); ro = 0.38; break;
 		case 12: col = vec3(0.55, 0.60, 0.65); ro = 0.05; break;
 		case 13: col = vec3(0.9); ro = 0.1; glow = vec3(1.0, 0.95, 0.85) * 3.0; break;
+		case 22: col = vec3(0.27, 0.285, 0.265) * (0.88 + 0.24 * b); ro = 0.75; break;
 		case 15: col = vec3(0.16, 0.11, 0.07); ro = 0.6; break;
 		case 16: col = vec3(0.02, 0.05, 0.04); ro = 0.08; glow = vec3(0.02, 0.16, 0.06); break;
 		case 17: col = vec3(0.03, 0.032, 0.034); ro = 0.4; break;

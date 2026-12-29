@@ -23,7 +23,7 @@ static func path(f: String) -> String: return "res://assets/aircraft/%s.glb" % f
 
 ## Starts loading in the background. Only the engine's own loader may do this: see Realcar.
 static func prepare(m: String) -> void:
-	for f in [S[m].file, "missile"]: if not scenes.has(f) and ResourceLoader.load_threaded_get_status(path(f)) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(path(f))
+	for f in [S[m].file, "missile"] + ([] if S[m].file in ["island_airliner", "wren_two_seater"] else ["pit_" + Cockpit.kind_of(m)]): if not scenes.has(f) and ResourceLoader.load_threaded_get_status(path(f)) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(path(f))
 static func is_loaded(m: String) -> bool: return [S[m].file, "missile"].all(func(f): return scenes.has(f) or ResourceLoader.load_threaded_get_status(path(f)) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
 
 ## Main thread only. Every mesh in a file, by name.
@@ -62,3 +62,15 @@ static func build(m: String, out: Dictionary, col: Color, c2: Color, own := fals
 	if out.has("m0"):
 		if not mats.has("missile"): var q: ArrayMesh = pieces("missile").values()[0][0].duplicate(); q.surface_set_material(0, paint("missile", Color.WHITE, Color.WHITE, true)); mats["missile"] = q
 		for i in 10: if out.has("m%d" % i): out["m%d" % i][0] = mats["missile"]
+
+## The badge on the nose is a small patch that follows the curve of the body.
+static func badge(m: String, side: int, on: Array) -> ArrayMesh:
+	var k := "badge%s%d" % [m, side]
+	if mats.has(k): return mats[k]
+	var skins := on.filter(func(q): return q != null).map(func(q): return q.mesh.generate_triangle_mesh()); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); const N := 8
+	for j in N + 1: for i in N + 1:
+		var u := i / float(N); var w := j / float(N); var x := 0.45; var n := Vector3(side, 0, 0); var y := 2.02 - w * 0.5; var z := -4.05 - (u - 0.5) * 0.5 * side
+		for t in skins: var h: Dictionary = t.intersect_ray(Vector3(side * 5.0, y, z), Vector3(-side, 0, 0)); if not h.is_empty() and absf(h.position.x) > x - 0.2: x = absf(h.position.x)
+		st.set_normal(n); st.set_uv(Vector2(u, w)); st.add_vertex(Vector3(side * (x + 0.008), y, z))
+	for j in N: for i in N: var a := j * (N + 1) + i; for q in [a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1]: st.add_index(q)
+	st.generate_normals(); mats[k] = st.commit(); return mats[k]

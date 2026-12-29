@@ -15,7 +15,11 @@ func _init() -> void:
 		root.disable_3d = true; P.teleport(v.pos + Vector3(4, 0.5, 0)); for i in 900: await physics_frame; if P.placed: break
 		root.disable_3d = false; var n = M.vehicles[v.id]; M.ask_seat(v.id); for i in 30: await process_frame
 		print(m, " seated ", P.veh != null)
-		for i in 60: await process_frame
+		P.third = false; P.pitch = -0.28; for i in 60: P.pitch = -0.28; await process_frame
+		if OS.has_environment("FPS"):
+			root.size = Vector2i(1920, 1080); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; for i in 60: await process_frame
+			var t0 := Time.get_ticks_usec(); for i in 200: await process_frame
+			print(m, " from the seat: %.0f fps" % (200e6 / (Time.get_ticks_usec() - t0)))
 		root.get_texture().get_image().save_jpg("%s/as_%s_e.jpg" % [a[0], m.replace(" ", "_")], 0.9)
 		if P.veh: P.third = true
 		for i in 10: await process_frame

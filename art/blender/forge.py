@@ -159,7 +159,7 @@ def picture(path, eye, look, lens=50, size=(1600, 900), samples=48):
     c = bpy.data.cameras.new("c"); c.lens = lens; co = bpy.data.objects.new("c", c); s.collection.objects.link(co); co.location = eye; co.rotation_euler = (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_euler(); s.camera = co
     s.view_settings.view_transform = 'AgX'; s.render.resolution_x, s.render.resolution_y = size; s.render.filepath = path; s.render.image_settings.file_format = 'JPEG'; bpy.ops.render.render(write_still=True)
 
-IDS = ["paint", "plastic", "rubber", "steel", "bright", "red", "amber", "seat", "under", "rim", "canvas", "plate", "lens", "lamp", "paint2", "leather", "screen", "gloss", "caliper", "carbon", "glass", "tint"]
+IDS = ["paint", "plastic", "rubber", "steel", "bright", "red", "amber", "seat", "under", "rim", "canvas", "plate", "lens", "lamp", "paint2", "leather", "screen", "gloss", "caliper", "carbon", "glass", "tint", "lining"]
 def finish_car(out, origins={}, gone=("glass",)):
     """Like finish(), but every part becomes one surface. Vertex colour red says which material (see IDS and shaders/car.gdshader), green is how open to the sky it is."""
     import numpy as np
