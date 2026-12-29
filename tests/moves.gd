@@ -19,7 +19,7 @@ func _init() -> void:
 			var p = PP.new(); M.add_child(p); var l: Dictionary = looks[i if row in ["stand", "face"] else (0 if row == "walk" else 2 if row == "run" else i)].duplicate(); p.setup("mv%s%d" % [row, i], 0 if row != "kit" else i, 0, 0, "", l if row != "kit" else {"body": "man", "build": "average", "tall": 1.0, "style": "crop", "skin": "c98f6b", "hat": "helmet", "gear": ["vest", "belt", "knees", "gloves", "scarf", "headset", "holster", "pack"] + [["goggles", "mask"], ["nvg", "mask"], ["goggles"], []][i]})
 			if row in ["pair", "bend", "close", "kneel"]:
 				var ab := AB.duplicate(true)
-				if (i + int(row != "bend")) % 2: ab.make = "own"
+				ab.make = "own" if (i + int(row != "bend")) % 2 else "pack"
 				p.setup("mvab", 0, 0, 0, "", ab)
 			var gap: float = 0.62 if row == "face" else ({"kit": 0.95, "pair": 1.0, "close": 0.8, "kneel": 0.9}.get(row, 1.15)); var q := at + side * (i - (n - 1) / 2.0) * gap; q.y = W.height(Vector2(q.x, q.z)); var yaw := atan2(-fw.x, -fw.z)
 			if row in ["walk", "run"]: yaw += PI / 2

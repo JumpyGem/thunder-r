@@ -184,10 +184,14 @@ for e, f in ((-.030, 1.22), (-.008, 1.05), (.014, .98), (.026, .99), (.027, 1.05
 for a, b in zip(g, g[1:]):
     for j in range(32): bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); emit('collar', bm, 0, 1)
+SCAN = 'D:/ThunderR/asset-packs/human-base-meshes/human-base-meshes-bundle-v1.4.1/human_base_meshes_bundle.blend' # Blender's CC0 body scans
+with bpy.data.libraries.load(SCAN) as (a_, b_): b_.objects = ['GEO-body_male_realistic']
+sk_ = b_.objects[0].data; skin_ = BVHTree.FromPolygons([tuple(v.co * K) for v in sk_.vertices], [tuple(p.vertices) for p in sk_.polygons])
+def neck(a, z): h = skin_.ray_cast(Vector((0, cy, z)), Vector((math.sin(a), -math.cos(a), 0)), .3); return h[3] if h[0] else .08
 bm = bmesh.new(); g = [] # the neck of the T-shirt, which also hides the raw edge of the jacket
 for u in np.linspace(0, math.tau, 9)[:-1]:
     row = []
-    for j in range(40): a = math.tau * j / 40; fr = math.cos(a); rad = .0745 + .0085 * math.cos(u) + .014 * max(0, fr) + .006 * abs(math.sin(a)); row.append(bm.verts.new((math.sin(a) * rad, cy + .004 - fr * rad * 1.02, 1.492 - .030 * fr + .017 * math.sin(u) - .010 * math.cos(u))))
+    for j in range(40): a = math.tau * j / 40; fr = math.cos(a); zz = 1.508 - .026 * fr + .024 * math.sin(u) - .006 * math.cos(u); rad = neck(a, zz) + .0065 + .0065 * math.cos(u); row.append(bm.verts.new((math.sin(a) * rad, cy - fr * rad, zz)))
     g.append(row)
 for i in range(8):
     for j in range(40): a, b = g[i], g[(i + 1) % 8]; bm.faces.new((a[j], a[(j + 1) % 40], b[(j + 1) % 40], b[j]))
@@ -310,6 +314,29 @@ import json, os
 os.makedirs(f'{out}/bin', exist_ok=True)
 for k, a in save.items(): a.astype('<i4' if k[-1] in 'tb' else '<f4').tofile(f'{out}/bin/{k.replace("|", ".")}.bin')
 json.dump({'groups': list(res), 'joints': {k: list(v) for k, v in J.items()}}, open(f'{out}/bin/index.json', 'w'))
+# ---- the woman: the same clothes and kit reshaped to the proportions of Blender's female body scan, measured slice by slice against the male one
+G = .95; JW = {k: v * G for k, v in J.items()}; JW['sh'] = JW['sh'] * [.875, 1, 1]; JW['el'] = JW['el'] * [.875, 1, 1]; JW['wr'] = JW['wr'] * [.885, 1, 1]; JW['hip'] = JW['hip'] * [.98, 1, 1]; JW['kn'] = JW['kn'] * [.86, 1, 1]; JW['an'] = JW['an'] * [.78, 1, 1]
+def along(p, a, b, a2, b2, r): d = b - a; t = ((p - a) @ d) / (d @ d); q = p - a - t[:, None] * d; return a2 + t[:, None] * (b2 - a2) + q * (r[:, None] if hasattr(r, 'shape') else r)
+def woman(p, w):
+    s = np.where(p[:, 0] < 0, -1.0, 1.0)[:, None] * [1, 0, 0] + [0, 1, 1]; z = p[:, 2] / K / 1.684
+    side = np.interp(z, [.46, .50, .54, .575, .61, .645, .69, .75, .79, .84, .87], [.99, 1.01, .99, .945, .885, .855, .85, .855, .875, .90, .92]); front = np.interp(z, [.50, .56, .60, .64, .67, .70, .74, .78, .86], [.93, .95, .93, .91, .98, 1.02, .97, .92, .92]); back = np.interp(z, [.46, .50, .56, .61, .66, .74, .80, .87], [.99, 1.05, .97, .84, .82, .86, .90, .93])
+    o = p * np.stack([side, np.where(p[:, 1] < 0, front, back), np.full(len(p), G)], 1); q = p * s
+    def limb(m, sg, a, b, r): return along(p, J[a] * [sg, 1, 1], J[b] * [sg, 1, 1], JW[a] * [sg, 1, 1], JW[b] * [sg, 1, 1], r)
+    res_ = o * (w[:, [0, 1, 2]].sum(1))[:, None]
+    for i, sg in ((3, 1), (6, -1)): res_ += limb(p, sg, 'sh', 'el', .86) * w[:, [i]] + limb(p, sg, 'el', 'wr', .85) * w[:, [i + 1]]
+    for i, sg, kk in ((9, 1, 15), (12, -1, 16)):
+        res_ += limb(p, sg, 'hip', 'kn', .96) * w[:, [i]] + limb(p, sg, 'kn', 'an', .90) * w[:, [i + 1]] + limb(p, sg, 'kn', 'an', .92) * w[:, [kk]]
+        res_ += ((p - J['an'] * [sg, 1, 1]) * [.90, .90, G] + JW['an'] * [sg, 1, 1]) * w[:, [i + 2]]
+    return res_
+os.makedirs(f'{out}/bin_w', exist_ok=True)
+for g in res:
+    v, n, b, wt = (save[f'{g}|{k}'].astype(float) if k != 'b' else save[f'{g}|b'] for k in 'vnbw'); W = np.zeros((len(v), 17)); np.put_along_axis(W, b, wt, 1)
+    if g.replace('_far', '') in ('helmet', 'headset', 'goggles', 'nvg'): v2, n2 = v, n
+    else:
+        v2 = woman(v, W); h = np.where(np.abs(n[:, [0]]) < .7, [[1.0, 0, 0]], [[0, 1.0, 0]]); t1 = np.cross(n, h); t1 /= np.linalg.norm(t1, axis=1)[:, None]; t2 = np.cross(n, t1); e = 1e-4
+        n2 = np.cross(woman(v + t1 * e, W) - v2, woman(v + t2 * e, W) - v2); n2 /= np.maximum(np.linalg.norm(n2, axis=1), 1e-12)[:, None]
+    for k, a in (('v', v2), ('n', n2), ('t', save[f'{g}|t']), ('b', b), ('w', save[f'{g}|w']), ('c', save[f'{g}|c'])): a.astype('<i4' if k in 'tb' else '<f4').tofile(f'{out}/bin_w/{g}.{k}.bin')
+json.dump({'groups': list(res)}, open(f'{out}/bin_w/index.json', 'w')); print('WOMAN', {k: [round(float(x), 4) for x in v] for k, v in JW.items()})
 # ---- pictures
 COL = {0: (.42, .38, .28), 1: (.27, .25, .19), 2: (.04, .04, .045), 3: (.30, .22, .15), 4: (.05, .05, .05), 5: (.15, .15, .16), 7: (.42, .38, .28), 6: (.02, .02, .03), 8: (.40, .37, .27), 9: (.38, .32, .22)}
 for n, e in res.items():

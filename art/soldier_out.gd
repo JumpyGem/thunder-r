@@ -1,8 +1,8 @@
 extends SceneTree
-## Packs the soldier made by art/blender/kit.py for the game. godot --headless --path . -s art/soldier_out.gd -- <folder of .bin files>
+## Packs the soldier made by art/blender/kit.py for the game. godot --headless --path . -s art/soldier_out.gd -- <folder of .bin files> <man2|woman2>
 ## Writes assets/people/man2_near.res and man2_far.res: one mesh each, whose surfaces are the pieces, named.
 func _init() -> void:
-	var dir: String = OS.get_cmdline_user_args()[0]; var ix: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/index.json"))
+	var dir: String = OS.get_cmdline_user_args()[0]; var who: String = OS.get_cmdline_user_args()[1]; var ix: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/index.json"))
 	for far in [false, true]:
 		var m := ArrayMesh.new()
 		for g in ix.groups:
@@ -17,5 +17,5 @@ func _init() -> void:
 			for i in range(0, c.size(), 3): cc.append(Color(c[i], clampf(c[i + 1] / 1.2, 0, 1), c[i + 2]))
 			a[Mesh.ARRAY_INDEX] = t; a[Mesh.ARRAY_COLOR] = cc; a[Mesh.ARRAY_BONES] = rd.call("b").to_int32_array(); a[Mesh.ARRAY_WEIGHTS] = rd.call("w").to_float32_array()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.surface_set_name(m.get_surface_count() - 1, String(g).trim_suffix("_far"))
-		print("SAVED ", m.get_surface_count(), " pieces ", ResourceSaver.save(m, "res://assets/people/man2_%s.res" % ("far" if far else "near"), ResourceSaver.FLAG_COMPRESS))
+		print("SAVED ", m.get_surface_count(), " pieces ", ResourceSaver.save(m, "res://assets/people/%s_%s.res" % [who, "far" if far else "near"], ResourceSaver.FLAG_COMPRESS))
 	quit()

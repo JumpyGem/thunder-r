@@ -103,7 +103,8 @@ const CAMO := ["multi", "desert", "wood", "wood", "night"]
 ## The realistic body. The joints are empty nodes that pose() moves, and the skeleton copies them.
 func _real(hip: Node3D, lk: Dictionary, f: int, rank: int, civ: int, h: int) -> void:
 	var skin := Color(lk.skin); var hair := Color(lk.hair)
-	who = lk.get("body", "man"); var suit := "man2" if lk.get("make", "") == "own" and who == "man" else who; var g := Looks.worn(id, lk, rank, civ); var build: String = lk.get("build", "average") + ("" if "vest" in g else "_light"); var tall := clampf(float(lk.get("tall", 1.0)), Soldier.TALL[0], Soldier.TALL[1]); fit = Soldier.skin(suit, build, tall); var k: float = fit.k
+	who = lk.get("body", "man"); var suit := who + "2" if lk.get("make", "own") == "own" else who; # "pack": the asset pack's own clothes, kept for comparing
+	var g := Looks.worn(id, lk, rank, civ); var build: String = lk.get("build", "average") + ("" if "vest" in g else "_light"); var tall := clampf(float(lk.get("tall", 1.0)), Soldier.TALL[0], Soldier.TALL[1]); fit = Soldier.skin(suit, build, tall); var k: float = fit.k
 	var at := func(n: String, p: Vector3, to: Node3D): var j := Node3D.new(); j.position = p; to.add_child(j); parts[n] = j
 	at.call("body", Vector3(0, 0.05 * k, 0), hip); at.call("head", Vector3(0, 0.55 * k, 0), parts.body)
 	for s in [["l", -1.0], ["r", 1.0]]:
@@ -119,14 +120,14 @@ func _real(hip: Node3D, lk: Dictionary, f: int, rank: int, civ: int, h: int) -> 
 	for x in Looks.GEAR: if x in g: (up if x in Soldier.ON_HEAD else wear).append(x)
 	if hat == "helmet": up.append("helmet")
 	else: up = up.filter(func(x): return x == "mask") # goggles, headset and night vision are fixed to the helmet
-	if suit == "man2": wear.erase("hem")
+	if suit != who: wear.erase("hem")
 	var cloth: Color = TINT[f]; var legs := Color.TRANSPARENT; var kit := Color.WHITE
 	if civ == 1: cloth = Color(TOPS[h % TOPS.size()]); legs = Color(LEGS[h / 7 % LEGS.size()]); kit = Color("6b5644")
 	elif civ == 2: cloth = Color("1c2a42"); legs = Color("141a26"); kit = Color("30343c")
 	elif lk.get("wear", "") == "plain": cloth = Color(lk.get("top", "4a4f45")); legs = Color(lk.get("legs", "3a3a35"))
 	real = Soldier.body(suit, build, tall, wear, CAMO[f], cloth, kit, skin, hair, legs); add_child(real)
 	shaped = {"l": "relax", "r": "relax"}; palms = Hands.add(real, who, tall, "gloves" in g, (Color("2a2b2c") if f in [2, 4] or civ == 2 else Color("3b382f")) if "gloves" in g else skin)
-	var top := Node3D.new(); top.position.y = .018 if suit != "man2" else -.030; top.scale = Vector3.ONE * tall; parts.head.add_child(top); face = Face.head(bare); top.add_child(face)
+	var top := Node3D.new(); top.position.y = .018 if suit == who else -.030; top.scale = Vector3.ONE * tall; parts.head.add_child(top); face = Face.head(bare); top.add_child(face)
 	if not up.is_empty(): top.add_child(Soldier.on_head(suit, up, [Soldier.material(suit, false, CAMO[f], TINT[f], kit, skin, hair), Soldier.material(suit, true, CAMO[f], TINT[f], kit, skin, hair)]))
 	if hat in ["beret", "cap"]: face.add_child(Face.hat(hat, Color("141a26") if civ == 2 else (D.FACTIONS[f].col.darkened(0.62) if hat == "beret" else D.FACTIONS[f].camo.darkened(0.15)), D.FACTIONS[f].col))
 
@@ -236,6 +237,12 @@ static func canopy(f: int) -> ArrayMesh:
 				var to := Vector3(sin(an) * 4.5, 1.5 + cos(an) * 4.5, z); var fr := Vector3(signf(an + 0.001) * 0.2, 1.75, 0)
 				if i % 2 == 0: k.cyl((to + fr) / 2, 0.012, to.distance_to(fr), Color("d8d4c6"), (to - fr).normalized(), 3))
 
+## One leg's part in a step. p: 0 the leg swings past the other, a quarter turn later its heel lands, half a turn after that its toes push off. Gives thigh, knee and foot.
+static func _step(p: float, run: bool) -> Vector3:
+	var land := exp(-pow(angle_difference(PI * 0.5 + 0.6, p) / 0.5, 2.0)); var heel := exp(-pow(angle_difference(PI * 0.5 - 0.05, p) / 0.4, 2.0)); var push := exp(-pow(angle_difference(PI * 1.5 - 0.15, p) / 0.55, 2.0))
+	var swing := pow(maxf(0.0, cos(p + 0.42)), 1.15)
+	return Vector3(0.12 + 0.76 * sin(p), -0.12 - 1.5 * swing - 0.38 * land, 0.12 * heel - 0.62 * push) if run else Vector3(0.05 + 0.42 * sin(p), -0.05 - 0.92 * swing - 0.20 * land, 0.30 * heel - 0.52 * push)
+
 func pose(dt: float, moved: float) -> void:
 	if (anim == CHUTE) != parts.has("chute"):
 		if anim == CHUTE: var cm := MeshInstance3D.new(); cm.mesh = canopy(fac); add_child(cm); parts["chute"] = cm
@@ -249,23 +256,24 @@ func pose(dt: float, moved: float) -> void:
 	var armed := parts.has("gun")
 	var breath := sin(t * 1.7) * 0.006
 	# wanted pose: hip height, lean, chest twist, head pitch and turn, hands, legs, gun place and turn
-	var w := {"y": HIP, "ht": 0.0, "roll": 0.0, "lean": 0.0, "tw": 0.0, "hp": 0.0, "hy": sin(t * 0.37) * sin(t * 0.21) * 0.5, "L": Vector3(-0.245, -0.075, -0.05), "R": Vector3(0.245, -0.075, -0.05),
+	var w := {"y": HIP, "py": 0.0, "fl": 0.0, "fr": 0.0, "ht": 0.0, "roll": 0.0, "lean": 0.0, "tw": 0.0, "hp": 0.0, "hy": sin(t * 0.37) * sin(t * 0.21) * 0.5, "L": Vector3(-0.245, -0.075, -0.05), "R": Vector3(0.245, -0.075, -0.05),
 		"tl": 0.03, "tr": -0.03, "kl": -0.05, "kr": -0.05, "g": Vector3(0.07, 0.19, -0.25), "gr": Vector3(-0.42, 0.62, 0.1)}
 	match anim:
 		WALK, RUN, AIM, CROUCH:
-			var A := (0.78 if run else 0.43) * go; var K := (1.45 if run else 0.85) * go
-			w.tl = A * s; w.tr = -A * s
-			w.kl = -0.07 - K * maxf(0.0, c); w.kr = -0.07 - K * maxf(0.0, -c)
+			var a := _step(phase, run) * go; var b := _step(phase + PI, run) * go
+			w.tl = a.x; w.tr = b.x; w.kl = a.y - 0.05 * (1.0 - go); w.kr = b.y - 0.05 * (1.0 - go); w.fl = a.z; w.fr = b.z
 			w.y = HIP - (0.045 if run else 0.018) * go + absf(c) * (0.055 if run else 0.022) * go
-			w.tw = -s * (0.2 if run else 0.1) * go; w.lean = -(0.2 if run else 0.04) * go; w.hy *= 1.0 - go * 0.8
+			w.py = -s * (0.13 if run else 0.09) * go; w.roll = c * (0.05 if run else 0.04) * go; w.tw = s * (0.30 if run else 0.17) * go; # hips go with the leg, shoulders the other way
+			w.lean = -(0.2 if run else 0.04) * go; w.hy *= 1.0 - go * 0.8
 			if armed and run: w.g = Vector3(0.05 + s * 0.02, 0.24 + absf(c) * 0.02, -0.25); w.gr = Vector3(0.35, 0.85, 0.15)
 			else:
-				var e := 0.17 if run else 0.0
+				var e := 0.17 if run else -0.045
 				w.L = Vector3(-0.26, -0.03 + e + absf(s) * 0.05, -0.02 + s * (0.27 if run else 0.2) * go); w.R = Vector3(0.26, -0.03 + e + absf(s) * 0.05, -0.02 - s * (0.27 if run else 0.2) * go)
 	match anim:
-		IDLE: w.y = HIP - 0.008 + breath; w.roll = sin(t * 0.3) * 0.02; w.tl = 0.05; w.tr = -0.05; w.kl = -0.1
+		IDLE: # the weight on one leg, now and then the other
+			var on := clampf(sin(t * 0.11 + seed_t) * 6.0, -1.0, 1.0); w.y = HIP - 0.012 + breath; w.roll = on * 0.042 + sin(t * 0.3) * 0.01; w.tl = 0.03 + maxf(0.0, on) * 0.13; w.kl = -0.05 - maxf(0.0, on) * 0.24; w.tr = 0.03 + maxf(0.0, -on) * 0.13; w.kr = -0.05 - maxf(0.0, -on) * 0.24; w.py = on * -0.05; w.tw = on * 0.05
 		AIM:
-			w.lean = -0.1; w.tw = -0.38; w.gr = Vector3(0.1, 0.38, 0); w.g = AIMED - Vector3(0, float(Hands.SIGHT.get(gun_of(id, fac), 0.105)) - 0.105, 0) + (Vector3(0.028, 0, -0.02) if gun_of(id, fac) == "MP5" else Vector3.ZERO); w.hp = -0.10; w.hy = 0.0; w.ht = -0.30 # left shoulder forward, cheek on the stock
+			w.lean = -0.1; w.py = 0.0; w.roll = 0.0; w.tw = -0.38; w.gr = Vector3(0.1, 0.38, 0); w.g = AIMED - Vector3(0, float(Hands.SIGHT.get(gun_of(id, fac), 0.105)) - 0.105, 0) + (Vector3(0.028, 0, -0.02) if gun_of(id, fac) == "MP5" else Vector3.ZERO); w.hp = -0.10; w.hy = 0.0; w.ht = -0.30 # left shoulder forward, cheek on the stock
 			if go < 0.3: w.tl = 0.34; w.kl = -0.28; w.tr = -0.24; w.kr = -0.12; w.y = HIP - 0.045
 		CROUCH:
 			w.lean = -0.28; w.hp = 0.2
@@ -309,15 +317,15 @@ func pose(dt: float, moved: float) -> void:
 	if ph.is_empty(): ph = w.duplicate()
 	var f := 1.0 - exp(-dt * (7.0 if anim in [DOWN, SLEEP] else 12.0))
 	for k in w:
-		if go > 0.3 and k in ["tl", "tr", "kl", "kr"]: ph[k] = lerpf(ph[k], w[k], 1.0 - exp(-dt * 28.0)) # legs keep step with the ground
+		if go > 0.3 and k in ["tl", "tr", "kl", "kr", "fl", "fr"]: ph[k] = lerpf(ph[k], w[k], 1.0 - exp(-dt * 28.0)) # legs keep step with the ground
 		else: ph[k] = lerp(ph[k], w[k], f)
 	var hip: Node3D = parts.hip
 	var lay := 1.0 if anim in [DOWN, SLEEP] else 0.0
 	ph["lay"] = lerpf(ph.get("lay", lay), lay, f)
 	hip.position.y = ph.y
-	hip.basis = Basis(Vector3.RIGHT, -PI / 2 * ph.lay) * Basis(Vector3.UP, PI * (ph.lay if anim == SLEEP else 0.0)) * Basis(Vector3.BACK, ph.roll)
+	hip.basis = Basis(Vector3.RIGHT, -PI / 2 * ph.lay) * Basis(Vector3.UP, PI * (ph.lay if anim == SLEEP else 0.0)) * Basis(Vector3.UP, ph.py) * Basis(Vector3.BACK, ph.roll)
 	parts.body.basis = Basis.from_euler(Vector3(ph.lean, ph.tw, -ph.roll * 1.6))
-	parts.head.basis = Basis.from_euler(Vector3(ph.hp - ph.lean * 0.6, ph.hy * (1.0 - absf(notice)) + notice - ph.tw, ph.ht))
+	parts.head.basis = Basis.from_euler(Vector3(ph.hp - ph.lean * 0.6, ph.hy * (1.0 - absf(notice)) + notice - ph.tw - ph.py, ph.ht))
 	if armed: parts.head.position = Vector3(0, 0.55 * fit.k, 0) + Vector3(0.10, 0.09, 0.10) * -absf(ph.ht) * Vector3(-1, 1, 1) # the neck reaches for the stock
 	parts.ll.rotation.x = ph.tl; parts.lr.rotation.x = ph.tr; parts.sl.rotation.x = ph.kl; parts.sr.rotation.x = ph.kr
 	if armed:
@@ -353,10 +361,10 @@ func pose(dt: float, moved: float) -> void:
 		parts["h" + h].basis = Basis((parts["h" + h].basis as Basis).get_rotation_quaternion().slerp(goal, maxf(f, 1.0 - exp(-dt * 20.0)) if shaped.has("done") else 1.0))
 		if shaped[h] != sh: shaped[h] = sh; for i in 2: palms[h][i].mesh = Hands.shape("%s_%s_%s" % [h, ["near", "far"][i], sh])
 		var bend: float = ph.kl + ph.tl if h == "l" else ph.kr + ph.tr
-		parts["t" + h].rotation.x = -clampf(bend, -0.7, 0.5)
+		parts["t" + h].rotation.x = -clampf(bend, -0.7, 0.5) + float(ph.fl if h == "l" else ph.fr)
 	if anim in [IDLE, WALK, RUN, AIM, CROUCH, TALK, SALUTE, CHEER, DANCE]: # feet, or a knee, on the ground
 		var k: float = fit.k; var need := 0.0
-		for q in [[ph.tl, ph.kl], [ph.tr, ph.kr]]: need = maxf(need, maxf((cos(q[0]) * Soldier.THIGH + cos(q[0] + q[1]) * Soldier.SHIN + Soldier.ANKLE) * k, (cos(q[0]) * Soldier.THIGH + 0.07) * k))
+		for q in [[ph.tl, ph.kl, ph.fl], [ph.tr, ph.kr, ph.fr]]: need = maxf(need, maxf((cos(q[0]) * Soldier.THIGH + cos(q[0] + q[1]) * Soldier.SHIN + Soldier.ANKLE + 0.13 * maxf(0.0, -sin(q[2])) + 0.05 * maxf(0.0, sin(q[2]))) * k, (cos(q[0]) * Soldier.THIGH + 0.07) * k))
 		hip.position.y = need + 0.02 * k + (absf(c) * 0.03 * go if run else 0.0)
 	shaped.done = true; _copy()
 

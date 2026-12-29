@@ -12,11 +12,13 @@ const AT := {"man": {"k": 1.0, "l": [Vector3(-.19, 1.46, -.02), Vector3(-.22, 1.
 		"ll": [Vector3(-.095, .93, .01), Vector3(-.14, .52, -.08), Vector3(-.15, .14, -.07)], "lr": [Vector3(.095, .93, .01), Vector3(.15, .52, 0), Vector3(.17, .14, .09)], "gun": Vector3(.112, 1.494, -.39)},
 	"woman": {"k": .95, "l": [Vector3(-.155, 1.385, -.02), Vector3(-.19, 1.17, -.205), Vector3(.048, 1.355, -.505)], "r": [Vector3(.165, 1.385, 0), Vector3(.265, 1.175, -.04), Vector3(.105, 1.335, -.25)],
 		"ll": [Vector3(-.09, .883, .009), Vector3(-.133, .494, -.076), Vector3(-.142, .133, -.067)], "lr": [Vector3(.09, .883, .009), Vector3(.142, .494, 0), Vector3(.161, .133, .085)], "gun": Vector3(.084, 1.419, -.356)},
-	"man2": {"k": 1.0, "own": true, "l": [Vector3(-0.1883, 1.4606, 0.0054), Vector3(-0.3049, 1.1824, 0.0107), Vector3(-0.3980, 0.9416, -0.0556)], "r": [Vector3(0.1883, 1.4606, 0.0054), Vector3(0.3049, 1.1824, 0.0107), Vector3(0.3980, 0.9416, -0.0556)], "ll": [Vector3(-0.0963, 0.9416, 0.0000), Vector3(-0.1423, 0.5082, 0.0128), Vector3(-0.1840, 0.0910, 0.0589)], "lr": [Vector3(0.0963, 0.9416, 0.0000), Vector3(0.1423, 0.5082, 0.0128), Vector3(0.1840, 0.0910, 0.0589)], "gun": Vector3.ZERO}}
+	"man2": {"k": 1.0, "own": true, "l": [Vector3(-0.1883, 1.4606, 0.0054), Vector3(-0.3049, 1.1824, 0.0107), Vector3(-0.3980, 0.9416, -0.0556)], "r": [Vector3(0.1883, 1.4606, 0.0054), Vector3(0.3049, 1.1824, 0.0107), Vector3(0.3980, 0.9416, -0.0556)], "ll": [Vector3(-0.0963, 0.9416, 0.0000), Vector3(-0.1423, 0.5082, 0.0128), Vector3(-0.1840, 0.0910, 0.0589)], "lr": [Vector3(0.0963, 0.9416, 0.0000), Vector3(0.1423, 0.5082, 0.0128), Vector3(0.1840, 0.0910, 0.0589)], "gun": Vector3.ZERO},
+	"woman2": {"k": .95, "own": true, "l": [Vector3(-0.1565, 1.3875, 0.0051), Vector3(-0.2535, 1.1232, 0.0102), Vector3(-0.3347, 0.8945, -0.0529)], "r": [Vector3(0.1565, 1.3875, 0.0051), Vector3(0.2535, 1.1232, 0.0102), Vector3(0.3347, 0.8945, -0.0529)], "ll": [Vector3(-0.0897, 0.8945, 0.0000), Vector3(-0.1163, 0.4828, 0.0122), Vector3(-0.1364, 0.0864, 0.0559)], "lr": [Vector3(0.0897, 0.8945, 0.0000), Vector3(0.1163, 0.4828, 0.0122), Vector3(0.1364, 0.0864, 0.0559)], "gun": Vector3.ZERO}}
 const GUN_YAW := 0.1   # how far the rifle was turned when the models were made
 ## Body types: how thick the hips, chest, arms and legs are compared with the models.
 const BUILDS := {"slim": [.86, .86, .70, .80], "average": [.96, .97, .82, .92], "athletic": [.96, 1.04, .92, .97], "heavy": [1.22, 1.16, 1.0, 1.12],
 	"slim_light": [.84, .80, .62, .76], "average_light": [.94, .89, .71, .88], "athletic_light": [.94, .98, .82, .94], "heavy_light": [1.20, 1.12, .90, 1.08]} # light: no vest, so no thick padding under it
+const OWN_BUILDS := {"slim": [.90, .90, .84, .88], "average": [1.0, 1.0, 1.0, 1.0], "athletic": [1.0, 1.06, 1.10, 1.05], "heavy": [1.24, 1.17, 1.16, 1.16]}   # the same for our own models
 const TALL := [.92, 1.07]   # shortest and tallest, compared with the models
 ## The five colours of each pattern: ground, light, green, brown, dark.
 const PATTERN := {"multi": ["8f8062", "b7aa86", "6c7650", "62483a", "37352a"], "desert": ["a88f68", "c9b48c", "94805c", "7d5f42", "5a4632"], "wood": ["5d6242", "857f5c", "3f4c30", "4c3a2a", "23241c"], "night": ["3d434a", "585f66", "2c333b", "33302f", "171a1e"]}
@@ -41,7 +43,7 @@ static func skin(who: String, build := "average", tall := 1.0) -> Dictionary:
 	for s in [["ll", LTHIGH], ["lr", RTHIGH]]:
 		var p: Array = a[s[0]]; var u: Vector3 = p[1] - p[0]; var f: Vector3 = p[2] - p[1]
 		m[s[1]] = from.call(_along(u, Vector3.RIGHT), p[0], u.length(), THIGH * k); m[s[1] + 1] = from.call(_along(f, Vector3.RIGHT), p[1], f.length(), SHIN * k); m[s[1] + 2] = Transform3D(Basis.IDENTITY, -p[2])
-	var g: Array = BUILDS.get(build, BUILDS.average); var part := [0, 1, -1, 2, 2, -1, 2, 2, -1, 3, 3, -1, 3, 3, -1]; var sk := Skin.new()
+	var g: Array = BUILDS.get(build, BUILDS.average) if not a.has("own") else OWN_BUILDS.get(build.trim_suffix("_light"), OWN_BUILDS.average); var part := [0, 1, -1, 2, 2, -1, 2, 2, -1, 3, 3, -1, 3, 3, -1]; var sk := Skin.new()
 	for i in 15:
 		var w: float = g[part[i]] if part[i] >= 0 else 1.0
 		sk.add_bind(i, Transform3D(Basis.from_scale(Vector3(w, 1, w) * tall), Vector3.ZERO) * m[i])
@@ -112,7 +114,7 @@ static func body(who: String, build: String, tall: float, wear: Array, camo: Str
 static func on_head(who: String, wear: Array, m: Array) -> Node3D:
 	var n := Node3D.new(); var man := Transform3D(Basis.IDENTITY, Vector3(-.0373, -1.532, .004)) # the pack's men have their heads a little to the right
 	n.transform = man if who == "man" else Face.seat("woman") * Face.seat("man").affine_inverse() * man * Transform3D(Basis.from_scale(Vector3.ONE / .888), Vector3(0, -.1035 / .888, 0))
-	if AT[who].has("own"): n.transform = Face.seat("man")
+	if AT[who].has("own"): n.transform = Face.seat("man" if who == "man2" else "woman")
 	for i in 3:
 		var mi := MeshInstance3D.new(); var key := "head%s%s%s" % [who, i > 0, wear]
 		if not meshes.has(key): var a := mesh(who, i > 0, wear).surface_get_arrays(0); a[Mesh.ARRAY_BONES] = null; a[Mesh.ARRAY_WEIGHTS] = null; meshes[key] = ArrayMesh.new(); meshes[key].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
