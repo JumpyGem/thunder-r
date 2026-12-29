@@ -24,6 +24,10 @@ const S := {
 	"Parcel van": {"file": "parcel_van", "truck": -0.5, "eye": Vector3(0.5, 1.83, -1.08), "dust": 0.22, "wear": 0.15, "trim": Color("3b4248"), "paint2": Color("f0a429"), "caliper": Color("d9412a")},
 	"Ice cream van": {"file": "ice_cream_van", "truck": -0.5, "eye": Vector3(0.5, 1.83, -1.08), "dust": 0.12, "trim": Color("7c8f96"), "paint2": Color("ec8fb0"), "caliper": Color("c93a5e")},
 	"Ambulance": {"file": "ambulance", "truck": -0.5, "eye": Vector3(0.5, 1.83, -1.08), "dust": 0.16, "trim": Color("2f4a5a"), "paint2": Color("e6d21e"), "caliper": Color("1f7a44")},
+	"Hauler lorry": {"file": "hauler_lorry", "truck": -0.62, "eye": Vector3(0.62, 2.37, -2.63), "dust": 0.25, "wear": 0.15, "trim": Color("39424d"), "paint2": Color("f0a92c"), "caliper": Color("b5402c")},
+	"Supply truck": {"file": "supply_truck", "truck": -0.66, "eye": Vector3(0.66, 2.33, -2.38), "mud": 0.40, "dust": 0.32, "wear": 0.45, "camo": 0.9, "trim": Color("4b4f42"), "caliper": Color("a52a1c")},
+	"City bus": {"file": "city_bus", "truck": -0.78, "eye": Vector3(0.78, 1.89, -3.63), "dust": 0.20, "trim": Color("274a86"), "paint2": Color("e8c21e"), "caliper": Color("c43325"), "dark": 0.30},
+	"Fire engine": {"file": "fire_engine", "truck": -0.62, "eye": Vector3(0.62, 2.25, -3.03), "dust": 0.10, "trim": Color("a4abb0"), "paint2": Color("dde01c"), "caliper": Color("b3221a")},
 	"Cielo Spyder": {"file": "cielo_spyder", "eye": Vector3(0.36, 1.07, 0.32), "dust": 0.06, "flake": 0.5, "trim": Color("8a5a38"), "paint2": Color("15181b")},
 }
 static var mats := {}
@@ -40,6 +44,7 @@ static func paint(m: String, col: Color, c2 := Color.BLACK) -> ShaderMaterial:
 	r.set_shader_parameter("brow", s.eye.y - 0.14)
 	if s.has("camo"): r.set_shader_parameter("camo", s.camo); r.set_shader_parameter("paint2", c2)
 	if s.has("truck"): r.set_shader_parameter("wheelx", s.truck)
+	if s.has("truck"): r.set_shader_parameter("tall", 1.6)
 	for q in ["mud", "dust", "wear", "flake", "paint2", "trim", "caliper"]: if s.has(q): r.set_shader_parameter(q, s[q])
 	mats[k] = r; return r
 

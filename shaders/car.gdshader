@@ -1,7 +1,7 @@
 shader_type spatial;
 // Everything solid on a car, in one go. Vertex colour red says what a piece is made of (the list is IDS in art/blender/forge.py), green is how much sky it sees.
 uniform vec3 paint : source_color = vec3(0.3); uniform vec3 paint2 : source_color = vec3(0.05); uniform vec3 trim : source_color = vec3(0.05); uniform vec3 caliper : source_color = vec3(0.4, 0.02, 0.01); uniform float flake = 0.0;
-uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic; uniform float mud = 0.0; uniform float dust = 0.15; uniform float wear = 0.0; uniform float brow = 9.0; uniform float wheelx = -0.36; uniform float camo = 0.0;
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic; uniform float mud = 0.0; uniform float dust = 0.15; uniform float wear = 0.0; uniform float brow = 9.0; uniform float wheelx = -0.36; uniform float camo = 0.0; uniform float tall = 1.0; // how high up the dirt reaches, against a car
 instance uniform float lit = 0.0; instance uniform float muck = 0.0;
 instance uniform float hurt = 0.0;
 // Crumpled by crashes: the ends fold in first, and it always folds the same way.
@@ -42,7 +42,7 @@ void fragment() {
 		case 21: col = vec3(0.9, 0.42, 0.04); ro = 0.5; glow = vec3(1.0, 0.42, 0.03) * 1.6; dirt = 0.0; break;
 		case 23: col = vec3(0.42, 0.25, 0.115); ro = 0.9; dirt = 0.3; break;
 		case 24: col = vec3(0.60, 0.61, 0.60); ro = 0.42; break;
-		case 25: col = vec3(0.010, 0.06, 0.42); ro = 0.10; ct = 1.0; glow = vec3(0.02, 0.12, 0.9) * (0.25 + lit); dirt = 0.4; break;
+		case 25: col = vec3(0.010, 0.06, 0.42); ro = 0.10; ct = 1.0; glow = vec3(0.02, 0.12, 0.9) * (0.6 + lit); dirt = 0.4; break;
 		case 19: col = vec3(0.022) * (mod(floor(op.x * 90.0 + op.y * 90.0) + floor(op.z * 90.0), 2.0) < 0.5 ? 1.5 : 0.7); ro = 0.3; ct = 1.0; break;
 	}
 	if (camo > 0.0 && (id == 0 || id == 10)) { vec3 cw = pow(abs(normalize(on)), vec3(4.0)); cw /= cw.x + cw.y + cw.z; float cn = tri(op * 0.16 + 0.37, cw) * 0.8 + tri(op * 0.5 + 0.1, cw) * 0.2; col = mix(col, paint2 * (id == 10 ? 0.8 : 1.0), smoothstep(0.50, 0.515, cn) * camo); }
@@ -53,8 +53,8 @@ void fragment() {
 	if (wear > 0.0 && (id == 0 || id == 3 || id == 9)) { vec3 e = fwidth(normalize(NORMAL)); float cv = clamp(length(e) / max(length(fwidth(VERTEX)), 0.0001) * 0.010, 0.0, 1.0); float wr = clamp(cv * smoothstep(0.45, 0.62, b * 0.6 + c * 0.4) * wear, 0.0, 1.0) * smoothstep(14.0, 5.0, -VERTEX.z); col = mix(col, vec3(0.30, 0.29, 0.28), wr); me = mix(me, 0.6, wr); ct *= 1.0 - wr; }
 	if (hurt > 0.0 && id == 0) { float sc = smoothstep(0.62, 0.70, c * 0.5 + b * 0.5 + hurt * 0.16) * hurt; col = mix(col, vec3(0.16, 0.155, 0.15), sc); ct *= 1.0 - sc; ro = mix(ro, 0.55, sc); }
 	float mudd = min(1.0, mud * 0.55 + muck * 1.05); float dusty = dust * 0.6 + muck * 0.55;
-	float up = clamp(on.y, 0.0, 1.0); float ds = clamp(dusty * dirt * (0.05 + 0.45 * up * step(ao, 0.9) + 0.25 * up + 0.55 * smoothstep(1.1, 0.25, h)) * mix(0.45, 1.25, a * 0.5 + b * 0.5), 0.0, 1.0); col = mix(col, vec3(0.20, 0.18, 0.15), ds * 0.5); ro = mix(ro, 0.92, ds * 0.75); ct *= 1.0 - ds;
-	float hh = h / 0.86; float m = clamp(smoothstep(0.50, 0.66, c * 0.45 + b * 0.40 + a * 0.15 + (0.62 - hh) * 0.55) * mudd * dirt * smoothstep(1.35 + muck * 0.5, 0.7, hh), 0.0, 1.0); if (wheel) m *= 0.62;
+	float up = clamp(on.y, 0.0, 1.0); float ds = clamp(dusty * dirt * (0.05 + 0.45 * up * step(ao, 0.9) + 0.25 * up + 0.55 * smoothstep(1.1, 0.25, h / tall)) * mix(0.45, 1.25, a * 0.5 + b * 0.5), 0.0, 1.0); col = mix(col, vec3(0.20, 0.18, 0.15), ds * 0.5); ro = mix(ro, 0.92, ds * 0.75); ct *= 1.0 - ds;
+	float hh = h / (0.86 * tall); float m = clamp(smoothstep(0.50, 0.66, c * 0.45 + b * 0.40 + a * 0.15 + (0.62 - hh) * 0.55) * mudd * dirt * smoothstep(1.35 + muck * 0.5, 0.7, hh), 0.0, 1.0); if (wheel) m *= 0.62;
 	col = mix(col, vec3(0.135, 0.105, 0.075) * mix(0.6, 1.25, c), m); ro = mix(ro, 0.78, m); me = mix(me, 0.0, m); ct *= 1.0 - m;
 	ALBEDO = col; ROUGHNESS = clamp(ro, 0.05, 1.0); METALLIC = me * (1.0 - ds * 0.7); CLEARCOAT = ct; CLEARCOAT_ROUGHNESS = 0.05; SPECULAR = mix(0.15, 0.5, ao); EMISSION = glow; AO = ao; AO_LIGHT_AFFECT = 0.35;
 }

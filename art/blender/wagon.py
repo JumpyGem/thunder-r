@@ -258,3 +258,81 @@ def view(P, n, eye, look, lens=40): picture(f"{P}/{n}.jpg", eye, look, lens, (96
 def done(out, hubs, sw):
     for o in [o for o in bpy.data.objects if o.name.startswith("Plane") or o.type == 'CAMERA']: bpy.data.objects.remove(o)
     finish_car(out, {**hubs, "sw": sw})
+
+def sheet(rows, t=.01, m="canvas", part="hull", smooth=60, two=True):
+    """A cloth or thin metal surface through rows of points, seen from both sides."""
+    bm = bmesh.new(); V = [[bm.verts.new(p) for p in r] for r in rows]
+    for A, B in zip(V, V[1:]):
+        for i in range(len(A) - 1): bm.faces.new((A[i], A[i + 1], B[i + 1], B[i]))
+    bm.normal_update(); me = bpy.data.meshes.new("s"); bm.to_mesh(me); put(me, m, part, smooth=smooth)
+    if two:
+        off = [v.normal * -t for v in bm.verts]
+        for v, o in zip(bm.verts, off): v.co += o
+        bmesh.ops.reverse_faces(bm, faces=bm.faces); me = bpy.data.meshes.new("s"); bm.to_mesh(me); put(me, m, part, smooth=smooth)
+    bm.free()
+
+def cab(p, W, F, B, T, sill, top, zd, wy, AR, WZ, z0, rc=.24, lean=.14, tum=.05, R=.12, bow=.08, doors=(), army=False, crew=None, tunnel=.42, back=True, wip=(.62, -.02), wiplen=.62):
+    """A cab over the front wheels. sill, top: the windows; zd: the bottom of the doors; doors: (front, back) of each; wy, WZ, AR: the wheel arch."""
+    E = p[1] + 1.27; EY = -p[2] + .08; fl = p[1]
+    S = Skin(W, F, rc, B=B, rr=.07, lean=lambda z: max(0, z - sill + .06) * lean + .10 * max(0, .75 - z) ** 2, y1=F - 1.0, tum=lambda z: max(0, z - sill) * tum, T=T, R=R, bow=bow)
+    ed = lambda z, k=0.0: S.pt(S.b + .03 + k, z)[1]; ue = S.b + .025; za = sill - .075; w0 = (S.b - .015) if not army else S.a - .02
+    # ---- windscreen, pillars, roof
+    scr = [(-w0, sill - .01, .07), (w0, sill - .01, .07), (w0 - .015, top - .03, .07), (-w0 + .015, top - .03, .07)]
+    holes = [scr] if not army else [[(s * .035 if s > 0 else -w0, sill, .03), (w0 if s > 0 else -.035, sill, .03), (w0 if s > 0 else -.035, top - .03, .03), (.035 if s > 0 else -w0, top - .03, .03)] for s in (-1, 1)]
+    S.lay([(-ue, za, 0), (ue, za, 0), (ue, S.top, 0), (-ue, S.top, 0)], holes, t=.03, r=0, bev=.006); [S.window(q, uv=True, r=.05, dark=not army, mirror=False) for q in holes]
+    S.roof(crown=.025); wipers(S, wip, sill, wiplen)
+    # ---- doors and the panels round them
+    y0 = ed(za)
+    for k, (a, b, low) in enumerate(doors):
+        front = k == 0; f0 = lambda z: ed(z, .006) if front else a; wt = top; r_ = .02 if army else .05
+        q = [(b, zd, .02)] + (low or []) + [(f0(zd) if not low or front else a, zd, .01), (f0(za), za, 0)] + ([(f0(z), z, 0) for z in (sill + .2, sill + .45, sill + .7)] if front else []) + [(f0(top + .055), top + .055, .03), (b, top + .055, .03)]
+        if low and not front: q = low + [(a, za, 0), (a, top + .055, .03), (b, top + .055, .03)]
+        wf = (lambda z: ed(z, .050)) if front else (lambda z: a - .055); w = [(b + .06, sill, r_), (wf(sill), sill, r_), (wf(wt), wt, r_), (b + .06, wt, r_)]
+        S.panel(q, [w], t=.026, r=0); S.window(w, off=.002, r=r_); cabdoors.append((a, b, w)); handle(S, b + .16, sill - .20, w=.18, m="steel" if army else "plastic")
+        zl = zd if not (low and not front) else z0 + .06
+        with indoors(): S.panel(grown(w, .016), [grown(w, -.004)], off=-.020, t=.052, m="plastic", r=r_, bev=.002)
+        doorcard(S, (ed(za) - .02) if front else a - .03, b + .02, max(fl + .03, zl + .02), sill - .012, off=.045, speaker=front)
+        if army:
+            for z in (sill - .10, zd + .16): box((.02, .10, .05), S.pt(S.U(f0(z) - .05, z), z, .010), "paint", mirror=True, bev=.006); rod((S.pt(S.U(f0(z), z), z, .016)[0], f0(z), z - .04), (S.pt(S.U(f0(z), z), z, .016)[0], f0(z), z + .04), .012, "steel", mirror=True)
+    b = doors[-1][1]; S.panel([(b - .008, zd if not doors[-1][2] or len(doors) == 1 else z0 + .05), (b - .008, S.top), (S.B + .07, S.top), (S.B + .07, zd if not doors[-1][2] or len(doors) == 1 else z0 + .05)], r=0, t=.026)
+    if len(doors) > 1: S.panel([(doors[0][1] - .008, zd), (doors[1][0] + .008, zd), (doors[1][0] + .008, top + .06), (doors[0][1] - .008, top + .06)], r=0, t=.026)
+    S.panel([(b, top + .063), (ed(top + .063, .006), top + .063), (ed(S.T - R, .006), S.top), (b, S.top)], r=0, t=.026)
+    zb = zd if len(doors) == 1 else z0 + .05; S.lay([(S.c - .004, zb, 0), (S.e + .001, zb, 0), (S.e + .001, S.top, 0), (S.c - .004, S.top, 0)], r=0, t=.026, mirror=True)
+    # ---- inside
+    hy = (F + B) / 2; L = F - B
+    with indoors():
+        ws_ = [d[2] for d in cabdoors]; S.panel([(S.B + .09, fl), (F - rc - .04, fl), (F - rc - .04, za), (ed(za, -.0), za)] + [(ed(z), z) for z in (sill + .3, sill + .6, T - .045)] + [(S.B + .09, T - .045)], [grown(w, .004) for w in ws_], off=-.034, t=.010, m="plastic", r=0)
+        S.lay([(-S.b - .12, fl - .02, 0), (S.b + .12, fl - .02, 0), (S.b + .12, za + .01, 0), (-S.b - .12, za + .01, 0)], off=-.044, t=.012, m="plastic", r=0) # round the footwells
+        S.lay([(-ue - .03, za, 0), (ue + .03, za, 0), (ue + .03, S.T - R + .10, 0), (-ue - .03, S.T - R + .10, 0)], [grown(q, .004) for q in holes], off=-.034, t=.012, m="lining", r=0); [S.lay(grown(q, .016), [grown(q, -.004)], off=-.020, t=.052, m="plastic", r=.03 if army else .07, bev=.002) for q in holes]
+        inlay(S, T - .062, B + .05, "lining", .032, .02); inlay(S, fl - .008, B + .05, "seat", .045, .03); wall(rect(-W + .06, fl, W - .06, T - .06, 0), B + .085, B + .100, "lining", r=0); ext([(B + .082, T - .26), (B + .102, T - .26), (B + R + .13, T - .066), (B + .082, T - .066)], -W + .062, W - .062, "lining", r=0, bev=.002)
+        yc = S.pt(S.a, T - .10)[1] - .05; ext([(yc - .22, T - .07, .02), (yc - .22, T - .20, .03), (yc, T - .245, .03), (yc, T - .07, 0)], -S.a, S.a, "lining", bev=.015) if top < T - .23 else None
+        for s in (-1, 1): box((.62, .012, .15), (s * W * .47, F - .33 - lean * .9, top - .045), "gloss" if army else "lining", rot=(-70, 0, 0), bev=.005)
+        box((.18, .22, .02), (0, EY + .10, T - .078), "plate", bev=.006)
+        ext([(EY - .55, fl), (EY - .55, fl + tunnel, .05), (EY + .45, fl + tunnel, .08), (EY + .62, fl + .12, .05), (EY + .62, fl)], -.24, .24, "plastic", bev=.03); box((.36, .30, .03), (0, EY - .25, fl + tunnel + .012), "seat", bev=.012); [lathe([(0, .042), (.012, .042), (.012, .034), (-.05, .033)], (x, EY + .10, fl + tunnel), "gloss", axis='z', n=24) for x in (-.07, .07)]
+        for s in (-1, 1): box((.46, .60, .012), (s * abs(p[0]), EY + .42, fl + .012), "rubber", bev=.004)
+    return S, E, EY
+cabdoors = []
+
+def inlay(S, z, y0, m, gap=.05, t=.02):
+    """A floor or ceiling that follows the inside of the body, so no corner sticks out."""
+    q = [S.pt(S.e * i / 160, z, -gap) for i in range(161)]; q = [(p[0], p[1]) for p in q if p[1] >= y0 and p[0] > .02]; q.append((q[-1][0], y0)); k = [q[0]]
+    for p in q[1:]:
+        if (Vector(p) - Vector(k[-1])).length > .006: k.append(p)
+    plate([(x, y, 0) for x, y in k] + [(-x, y, 0) for x, y in k[::-1]], t=t, f=lambda u, v, w: (u, v, z + w), m=m, r=0, bev=0)
+def curved(S, off=.014, **k):
+    """Lettering laid on a curved front."""
+    n0 = len(parts["hull"]); text(k["s"], k["size"], (k["x"], 0, k["z"]), 'f', k["m"], wide=k.get("wide", 1.0), t=.004)
+    for o in parts["hull"][n0:]:
+        for v in o.data.vertices: v.co.y += S.pt(v.co.x, v.co.z, off)[1]
+
+def underside(y0, y1, z, x=.42, tanks=True, h=.24):
+    """Chassis rails with cross members, air tanks and a driveshaft."""
+    for s in (-1, 1): plate([(y1, z - h / 2, .01), (y0, z - h / 2, .01), (y0, z + h / 2, .01), (y1, z + h / 2, .01)], t=.07, f=lambda u, v, w, s_=s: (s_ * x + w, u, v), m="under", bev=.008)
+    n = max(2, int((y0 - y1) / 1.1))
+    for i in range(n + 1): box((x * 2, .08, h * .7), (0, y0 - .1 - (y0 - y1 - .2) * i / n, z), "under", bev=.01)
+def sideguard(a, b, x, z0=.50, z1=.86, m="plate"):
+    for z in (z0, (z0 + z1) / 2, z1): box((.03, a - b, .085), (x, (a + b) / 2, z), "rim", bev=.010, mirror=True)
+    for y in (a - .15, b + .15): box((.03, .05, z1 - z0 + .25), (x - .03, y, (z0 + z1) / 2 + .08), "steel", bev=.005, mirror=True)
+def mudguard(yc, zc, r, x0, x1, a0=18, a1=162, m="plastic"):
+    o = arc(yc, zc, r + .02, a0, a1, 22) + arc(yc, zc, r, a1, a0, 22); ext(o, x0, x1, m, r=0, bev=.006, mirror=True)
+def flap(y, x, w=.40, h=.36, z=.45): box((w, .012, h), (x, y, z), "rubber", bev=.004, mirror=True); box((w - .1, .004, .05), (x, y - .008, z - h * .3), "plate", bev=.001, mirror=True)

@@ -139,7 +139,7 @@ func setup(v: Dictionary) -> void:
 		else: add_child(mi)
 		if nm.begins_with("k") or nm in ["sw", "tracks"]: mi.visibility_range_end = 260 if nm != "tracks" else 900
 		if nm == "flame": mi.visible = false; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if nm == "glass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # its shadow came out as speckles all over the inside
+		if nm == "glass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # clear glass throws no shadow worth drawing
 		if nm == "sw": mi.basis = Basis(Vector3.RIGHT, -0.4)
 		parts[nm] = mi
 	if spec.has("mil"):
