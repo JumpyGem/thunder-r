@@ -5,7 +5,7 @@ extends RefCounted
 
 enum {HIPS, CHEST, HEAD, LUP, LFORE, LHAND, RUP, RFORE, RHAND, LTHIGH, LSHIN, LFOOT, RTHIGH, RSHIN, RFOOT}
 const UP := 0.275; const FORE := 0.28; const THIGH := 0.415; const SHIN := 0.385; const ANKLE := 0.14
-const GEAR := {"wear": 0.0, "scarf": 0.0, "helmet": 0.0, "vest": 0.25, "belt": 0.25, "pack": 0.25, "boots": 0.25, "holster": 0.25, "knees": 1.0, "strip": 0.5, "hair": 0.75, "braid": 0.75}
+const GEAR := {"wear": 0.0, "scarf": 0.0, "helmet": 0.0, "vest": 0.25, "belt": 0.25, "pack": 0.25, "boots": 0.25, "holster": 0.25, "knees": 1.0, "strip": 0.5, "jacket": 0.0, "collar": 0.0, "hem": 0.0, "hair": 0.75, "braid": 0.75}
 const ON_HEAD := ["helmet", "goggles", "headset", "nvg", "mask"]
 ## Where the joints are in the models as they were made, holding a rifle. l and r: shoulder, elbow, wrist; then hip, knee, ankle.
 const AT := {"man": {"k": 1.0, "l": [Vector3(-.19, 1.46, -.02), Vector3(-.22, 1.225, -.235), Vector3(.075, 1.43, -.55)], "r": [Vector3(.2, 1.46, 0), Vector3(.31, 1.24, -.05), Vector3(.135, 1.405, -.28)],
@@ -14,9 +14,11 @@ const AT := {"man": {"k": 1.0, "l": [Vector3(-.19, 1.46, -.02), Vector3(-.22, 1.
 		"ll": [Vector3(-.09, .883, .009), Vector3(-.133, .494, -.076), Vector3(-.142, .133, -.067)], "lr": [Vector3(.09, .883, .009), Vector3(.142, .494, 0), Vector3(.161, .133, .085)], "gun": Vector3(.084, 1.419, -.356)}}
 const GUN_YAW := 0.1   # how far the rifle was turned when the models were made
 ## Body types: how thick the hips, chest, arms and legs are compared with the models.
-const BUILDS := {"slim": [.86, .84, .78, .82], "average": [1.0, 1.0, 1.0, 1.0], "athletic": [1.0, 1.08, 1.18, 1.08], "heavy": [1.28, 1.22, 1.18, 1.22],
-	"slim_light": [.84, .78, .70, .78], "average_light": [.96, .90, .82, .94], "athletic_light": [.95, 1.0, .96, 1.0], "heavy_light": [1.24, 1.14, .98, 1.14]} # light: no vest, so no thick padding under it
+const BUILDS := {"slim": [.86, .86, .70, .80], "average": [.96, .97, .82, .92], "athletic": [.96, 1.04, .92, .97], "heavy": [1.22, 1.16, 1.0, 1.12],
+	"slim_light": [.84, .80, .62, .76], "average_light": [.94, .89, .71, .88], "athletic_light": [.94, .98, .82, .94], "heavy_light": [1.20, 1.12, .90, 1.08]} # light: no vest, so no thick padding under it
 const TALL := [.92, 1.07]   # shortest and tallest, compared with the models
+## The five colours of each pattern: ground, light, green, brown, dark.
+const PATTERN := {"multi": ["8f8062", "b7aa86", "6c7650", "62483a", "37352a"], "desert": ["a88f68", "c9b48c", "94805c", "7d5f42", "5a4632"], "wood": ["5d6242", "857f5c", "3f4c30", "4c3a2a", "23241c"], "night": ["3d434a", "585f66", "2c333b", "33302f", "171a1e"]}
 static var skins := {}
 static var meshes := {}
 static var mats := {}
@@ -51,6 +53,10 @@ static func mesh(who: String, far: bool, wear: Array) -> ArrayMesh:
 	var key := "%s%s%s" % [who, far, wear]
 	if meshes.has(key): return meshes[key]
 	var src: ArrayMesh = load("res://assets/people/%s_%s.res" % [who, "far" if far else "near"]); var out := []; out.resize(Mesh.ARRAY_MAX)
+	var cl := PackedFloat32Array(); var binds: Skin = skin(who).skin; var kk: float = AT[who].k; var stand := [Vector3(0, .95, 0), Vector3(0, 1.0, 0), Vector3(0, 1.55, 0)]
+	for s in [-1.0, 1.0]: for l in [[Vector3(.19 * s, 1.46, 0), UP, FORE]]: stand.append_array([l[0], l[0] - Vector3(0, l[1], 0), l[0] - Vector3(0, l[1] + l[2], 0)])
+	for s in [-1.0, 1.0]: var l := Vector3(.095 * s, .93, 0); stand.append_array([l, l - Vector3(0, THIGH, 0), l - Vector3(0, THIGH + SHIN, 0)])
+	for q in stand.size(): stand[q] *= kk
 	var v := PackedVector3Array(); var n := PackedVector3Array(); var t := PackedFloat32Array(); var u := PackedVector2Array(); var b := PackedInt32Array(); var w := PackedFloat32Array(); var c := PackedColorArray(); var ix := PackedInt32Array()
 	for i in src.get_surface_count():
 		var g := src.surface_get_name(i)
@@ -60,17 +66,21 @@ static func mesh(who: String, far: bool, wear: Array) -> ArrayMesh:
 			var vv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var hem: float = .99 * AT[who].k
 			for q in cc.size(): cc[q].g = clampf(.5 + (hem - vv[q].y) * 1.25, 0.0, 1.0)
 		c.append_array(cc)
+		var av: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ab: PackedInt32Array = a[Mesh.ARRAY_BONES]; var aw: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS] # where each bit of cloth is along and around its own limb, for the pattern
+		for q in av.size():
+			var wh := Vector3.ZERO; for e in range(q * 4, q * 4 + 4): if aw[e] > 0.01: wh += (binds.get_bind_pose(ab[e]) * av[q] + stand[ab[e]]) * aw[e]
+			cl.append_array([wh.x, wh.y, wh.z, 0.0])
 		v.append_array(a[Mesh.ARRAY_VERTEX]); n.append_array(a[Mesh.ARRAY_NORMAL]); t.append_array(a[Mesh.ARRAY_TANGENT]); u.append_array(a[Mesh.ARRAY_TEX_UV]); b.append_array(a[Mesh.ARRAY_BONES]); w.append_array(a[Mesh.ARRAY_WEIGHTS])
 		for q in a[Mesh.ARRAY_INDEX]: ix.append(q + at)
-	out[Mesh.ARRAY_VERTEX] = v; out[Mesh.ARRAY_NORMAL] = n; out[Mesh.ARRAY_TANGENT] = t; out[Mesh.ARRAY_TEX_UV] = u; out[Mesh.ARRAY_BONES] = b; out[Mesh.ARRAY_WEIGHTS] = w; out[Mesh.ARRAY_COLOR] = c; out[Mesh.ARRAY_INDEX] = ix
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out); meshes[key] = m
+	out[Mesh.ARRAY_VERTEX] = v; out[Mesh.ARRAY_NORMAL] = n; out[Mesh.ARRAY_TANGENT] = t; out[Mesh.ARRAY_TEX_UV] = u; out[Mesh.ARRAY_BONES] = b; out[Mesh.ARRAY_WEIGHTS] = w; out[Mesh.ARRAY_COLOR] = c; out[Mesh.ARRAY_INDEX] = ix; out[Mesh.ARRAY_CUSTOM0] = cl
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); meshes[key] = m
 	return m
 
 static func material(who: String, far: bool, camo: String, cloth: Color, kit: Color, sk: Color, hair: Color, legs := Color.TRANSPARENT) -> ShaderMaterial:
 	var key := "%s%s%s%s%s%s%s%s" % [who, far, camo, cloth, kit, sk, hair, legs]
 	if mats.has(key): return mats[key]
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/person.gdshader"); var p := "res://assets/people/" + who + ("_far" if far else "")
-	m.set_shader_parameter("tex", load("%s_%s.webp" % [p, camo])); m.set_shader_parameter("nor", load(p + "_n.webp")); m.set_shader_parameter("orm", load(p + "_orm.webp"))
+	m.set_shader_parameter("pal", PackedColorArray(PATTERN[camo].map(func(x): return Color(x)))); m.set_shader_parameter("blots", load("res://assets/people/camo.webp")); m.set_shader_parameter("tex", load("%s_%s.webp" % [p, camo])); m.set_shader_parameter("nor", load(p + "_n.webp")); m.set_shader_parameter("orm", load(p + "_orm.webp"))
 	m.set_shader_parameter("cloth", cloth); m.set_shader_parameter("kit", kit); m.set_shader_parameter("skin", sk); m.set_shader_parameter("hair", hair); m.set_shader_parameter("plain", 1.0 if legs.a > 0 else 0.0); m.set_shader_parameter("legs", legs); mats[key] = m
 	return m
 
@@ -88,11 +98,11 @@ static func body(who: String, build: String, tall: float, wear: Array, camo: Str
 
 ## Helmet, goggles, headset, night vision and mask: they sit on the head and never bend. The node goes on the head joint.
 static func on_head(who: String, wear: Array, m: Array) -> Node3D:
-	var n := Node3D.new(); var man := Transform3D(Basis.IDENTITY, Vector3(-.0373, -1.55, 0)) # the pack's men have their heads a little to the right
+	var n := Node3D.new(); var man := Transform3D(Basis.IDENTITY, Vector3(-.0373, -1.532, .004)) # the pack's men have their heads a little to the right
 	n.transform = man if who == "man" else Face.seat("woman") * Face.seat("man").affine_inverse() * man * Transform3D(Basis.from_scale(Vector3.ONE / .888), Vector3(0, -.1035 / .888, 0))
 	for i in 3:
 		var mi := MeshInstance3D.new(); var key := "head%s%s%s" % [who, i > 0, wear]
-		if not meshes.has(key): var a := mesh(who, i > 0, wear).surface_get_arrays(0); a[Mesh.ARRAY_BONES] = null; a[Mesh.ARRAY_WEIGHTS] = null; meshes[key] = ArrayMesh.new(); meshes[key].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		if not meshes.has(key): var a := mesh(who, i > 0, wear).surface_get_arrays(0); a[Mesh.ARRAY_BONES] = null; a[Mesh.ARRAY_WEIGHTS] = null; meshes[key] = ArrayMesh.new(); meshes[key].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		mi.mesh = meshes[key]; mi.material_override = m[1 if i > 0 else 0]; n.add_child(mi)
 		mi.visibility_range_begin = 14.0 if i == 1 else 0.0; mi.visibility_range_end = [14.0, 420.0, 120.0][i]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if i == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n

@@ -37,6 +37,7 @@ var shaped := {"l": "relax", "r": "relax"}
 var low := 0.0           # legs stretched out, for sitting in low cars
 static var cache := {}
 var face: Node3D = null       # the head, from Face.head
+var blink := 2.0; var shut := 0.0; var gaze := Vector2.ZERO; var aim_at := Vector2.ZERO; var glance := 0.0; var mouth := 0.0; var notice := 0.0; var swing := Vector3.ZERO; var fast := Vector3.ZERO
 var real: Skeleton3D = null   # the realistic body, if they have one
 var who := "man"
 var fit := {}                 # their joints and size, from Soldier.skin
@@ -106,12 +107,15 @@ func _real(hip: Node3D, lk: Dictionary, f: int, rank: int, civ: int, h: int) -> 
 	var at := func(n: String, p: Vector3, to: Node3D): var j := Node3D.new(); j.position = p; to.add_child(j); parts[n] = j
 	at.call("body", Vector3(0, 0.05 * k, 0), hip); at.call("head", Vector3(0, 0.55 * k, 0), parts.body)
 	for s in [["l", -1.0], ["r", 1.0]]:
-		at.call("a" + s[0], Vector3(s[1] * 0.195 * k * fit.chest, 0.46 * k, -0.01), parts.body); at.call("f" + s[0], Vector3(0, -Soldier.UP * k, 0), parts["a" + s[0]]); at.call("h" + s[0], Vector3(0, -Soldier.FORE * k, 0), parts["f" + s[0]])
+		at.call("a" + s[0], Vector3(s[1] * (0.186 if who == "man" else 0.168) * k * lerpf(1.0, fit.chest, 0.8), 0.46 * k, -0.01), parts.body); at.call("f" + s[0], Vector3(0, -Soldier.UP * k, 0), parts["a" + s[0]]); at.call("h" + s[0], Vector3(0, -Soldier.FORE * k, 0), parts["f" + s[0]])
 		at.call("l" + s[0], Vector3(s[1] * 0.095 * k * fit.hips, -0.02 * k, 0), hip); at.call("s" + s[0], Vector3(0, -Soldier.THIGH * k, 0), parts["l" + s[0]]); at.call("t" + s[0], Vector3(0, -Soldier.SHIN * k, 0), parts["s" + s[0]])
 	var bare := lk.duplicate(); var hat := ""
 	for x in ["helmet", "beret", "cap"]: if x in g: hat = x
 	bare.under = hat; bare.masked = "mask" in g
 	var wear := ["wear", "boots"]; var up := []
+	if not "vest" in g: wear.append("jacket")
+	if not "scarf" in g: wear.append("collar")
+	if not "belt" in g: wear.append("hem")
 	for x in Looks.GEAR: if x in g: (up if x in Soldier.ON_HEAD else wear).append(x)
 	if hat == "helmet": up.append("helmet")
 	else: up = up.filter(func(x): return x == "mask") # goggles, headset and night vision are fixed to the helmet
@@ -186,7 +190,35 @@ func _process(dt: float) -> void:
 	was = global_position
 	var cam := get_viewport().get_camera_3d()
 	if cam and cam.global_position.distance_squared_to(global_position) > 32400 and not ph.is_empty() and anim != DOWN: return # too far away to see
+	if face and cam and cam.global_position.distance_squared_to(global_position) < 200: _alive(dt, cam)
+	else: notice = move_toward(notice, 0.0, dt)
 	pose(dt, moved)
+
+## Close by, faces live: they blink, look around, meet your eye and move their mouths when they talk. Long hair swings.
+func _alive(dt: float, cam: Camera3D) -> void:
+	var t := Time.get_ticks_msec() / 1000.0 + seed_t; var talking := shout_t > 0 or anim == TALK and sin(t * 0.55) > -0.35
+	var asleep := anim in [DOWN, SLEEP]
+	blink -= dt
+	if blink < 0: blink = randf_range(0.25, 0.4) if randf() < 0.15 else randf_range(2.0, 6.0); shut = 1.6
+	shut = maxf(0.0, shut - dt * 9.0)
+	var d: Vector3 = parts.head.global_transform.affine_inverse() * cam.global_position - Vector3(0, 0.16, 0); var turn := atan2(d.x, -d.z); var far := d.length()
+	var body_turn := wrapf(atan2(-(cam.global_position.x - global_position.x), -(cam.global_position.z - global_position.z)) - global_rotation.y, -PI, PI)
+	var sees := far < 4.5 and far > 0.45 and absf(body_turn) < 1.25 and anim in [IDLE, TALK, SIT, WALK, CHEER] and fmod(t * 0.11, 1.0) < 0.72 # nobody stares for ever
+	notice = lerpf(notice, clampf(body_turn * 0.75, -0.8, 0.8) if sees else 0.0, 1.0 - exp(-dt * 3.0))
+	glance -= dt
+	if glance < 0: # eyes jump from one thing to the next, they never glide
+		glance = randf_range(0.5, 2.6); aim_at = Vector2(clampf(turn, -0.5, 0.5), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.35, 0.3)) + Vector2(randf_range(-0.04, 0.04), randf_range(-0.03, 0.03)) if sees and randf() < 0.8 else Vector2(randfn(0, 0.16), randfn(-0.03, 0.06)).clamp(Vector2(-0.45, -0.25), Vector2(0.45, 0.2))
+		if anim == AIM: aim_at = Vector2.ZERO
+	gaze = gaze.lerp(aim_at, 1.0 - exp(-dt * 28.0))
+	var open := (0.12 + 0.30 * absf(sin(t * 7.1) * sin(t * 3.3 + 1.0)) + 0.12 * absf(sin(t * 11.7))) * float(sin(t * 1.9) > -0.8) if talking and not asleep else (0.10 if anim == RUN else 0.0)
+	mouth = lerpf(mouth, open, 1.0 - exp(-dt * 16.0))
+	var lids := 1.0 if asleep else maxf(clampf(shut, 0.0, 1.0), 0.32 if anim == AIM else 0.12)
+	Face.live(face, Vector4(lids, gaze.x, gaze.y, mouth), 0.55 if anim in [CHEER, DANCE] else (0.35 if sees and far < 3.0 else 0.0))
+	var hm: Array = face.get_meta("hair", [])
+	if not hm.is_empty():
+		var v := (global_position - fast) / maxf(dt, 0.001) if fast != Vector3.ZERO else Vector3.ZERO; fast = global_position; v = (parts.head.global_basis.inverse() * v).limit_length(6.0)
+		var want := Vector3(-v.x * 0.012 + sin(phase) * 0.02 * minf(v.length(), 4.0) * 0.4 + sin(t * 1.3) * 0.004, absf(cos(phase)) * 0.004 * minf(v.length(), 4.0), maxf(0.0, -v.z) * 0.012 + sin(t * 0.9) * 0.003)
+		swing = swing.lerp(want, 1.0 - exp(-dt * 7.0)); for m in hm: m.set_shader_parameter("swing", swing)
 
 ## A ram-air canopy with its lines, hung from the shoulders.
 static func canopy(f: int) -> ArrayMesh:
@@ -214,7 +246,7 @@ func pose(dt: float, moved: float) -> void:
 	var armed := parts.has("gun")
 	var breath := sin(t * 1.7) * 0.006
 	# wanted pose: hip height, lean, chest twist, head pitch and turn, hands, legs, gun place and turn
-	var w := {"y": HIP, "roll": 0.0, "lean": 0.0, "tw": 0.0, "hp": 0.0, "hy": sin(t * 0.37) * sin(t * 0.21) * 0.5, "L": Vector3(-0.27, -0.06, -0.04), "R": Vector3(0.27, -0.06, -0.04),
+	var w := {"y": HIP, "roll": 0.0, "lean": 0.0, "tw": 0.0, "hp": 0.0, "hy": sin(t * 0.37) * sin(t * 0.21) * 0.5, "L": Vector3(-0.245, -0.075, -0.05), "R": Vector3(0.245, -0.075, -0.05),
 		"tl": 0.03, "tr": -0.03, "kl": -0.05, "kr": -0.05, "g": Vector3(0.07, 0.19, -0.25), "gr": Vector3(-0.42, 0.62, 0.1)}
 	match anim:
 		WALK, RUN, AIM, CROUCH:
@@ -282,7 +314,7 @@ func pose(dt: float, moved: float) -> void:
 	hip.position.y = ph.y
 	hip.basis = Basis(Vector3.RIGHT, -PI / 2 * ph.lay) * Basis(Vector3.UP, PI * (ph.lay if anim == SLEEP else 0.0)) * Basis(Vector3.BACK, ph.roll)
 	parts.body.basis = Basis.from_euler(Vector3(ph.lean, ph.tw, -ph.roll * 1.6))
-	parts.head.basis = Basis.from_euler(Vector3(ph.hp - ph.lean * 0.6, ph.hy - ph.tw, 0))
+	parts.head.basis = Basis.from_euler(Vector3(ph.hp - ph.lean * 0.6, ph.hy * (1.0 - absf(notice)) + notice - ph.tw, 0))
 	parts.ll.rotation.x = ph.tl; parts.lr.rotation.x = ph.tr; parts.sl.rotation.x = ph.kl; parts.sr.rotation.x = ph.kr
 	if armed:
 		parts.gun.position = ph.g; parts.gun.basis = Basis.from_euler(ph.gr); parts.gun.visible = not anim in [DRIVE, SLEEP, CHUTE, DANCE, CHEER]
