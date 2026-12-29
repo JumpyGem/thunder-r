@@ -81,7 +81,16 @@ var hover := false                   # Shift: stops and holds still by itself
 static var tilt := true       # helicopters lean the way the mouse is pushed
 var tilt_stick := Vector2.ZERO        # that stick: x to the right, y nose up
 static var simple := true    # the calmest way to fly: a gentle mouse, a marker that stays near the nose, and a speed that holds itself
-static var easy := true      # the aircraft flies to where the mouse points
+static var easy := false     # the aircraft flies to where the mouse points
+## How much the jet's gyro helps. 0 and 1 fly to where the mouse points. From 2 on the mouse moves the flaps themselves, so
+## pulling up while on your side swings the nose sideways: 2 comes back to level when you let go, 3 only steadies it, 4 is off.
+static var gyro := 3
+const GYRO_SAYS := ["It flies to the gold ring and keeps itself level and safe.", "It flies to the gold ring, quicker and steeper.", "The mouse moves the flaps. Let go and it comes back to level.", "The mouse moves the flaps. It stays the way you leave it.", "Nothing helps you. Trim, stalls and all."]
+var was_helped := false
+var frame: Node3D            # stretches the gun and arms towards the edges, as if they were seen through a longer lens than the world is
+var climb_out := false # just off the runway, and the pilot has not touched the stick yet
+const GYROS := ["Full", "Strong", "Medium", "Light", "Off"]
+static func set_gyro(n: int) -> void: gyro = clampi(n, 0, 4); easy = gyro < 2; simple = gyro == 0
 var aim_d := Vector2.ZERO    # that direction: heading and climb
 var aim_idle := 9.0
 var settle := false    # Shift was pressed and the wings are still coming level
@@ -105,8 +114,9 @@ func _ready() -> void:
 	cam.position.y = 1.62
 	add_child(cam)
 	cam.make_current()
+	frame = Node3D.new(); cam.add_child(frame)
 	view = Node3D.new()
-	cam.add_child(view)
+	frame.add_child(view)
 	gun = MeshInstance3D.new()
 	gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.add_child(gun)
@@ -402,9 +412,9 @@ func _weapon(dt: float, blocked: bool) -> void:
 	gun.visible = ok() and not (aim > 0.9 and w.get("scope", false))
 	var want := 1.0 if Input.is_action_pressed("aim") and can and w.slot != 2 and reload <= 0 else 0.0
 	aim = move_toward(aim, want, dt * 6)
-	cam.fov = lerpf(75.0, w.zoom, aim)
-	swing = maxf(0, swing - dt * 2.6)
-	var hip: Vector3 = Gunsmith.HIP[weapon]
+	cam.fov = lerpf(75.0, w.zoom, aim); Look.zoomed(cam.fov, main.scenery)
+	swing = maxf(0, swing - dt * 2.6); var lens := lerpf(1.30, 1.0, aim); frame.scale = Vector3(lens, lens, 1.0)
+	var hip: Vector3 = Gunsmith.HIP[weapon] + (Vector3(-0.008, 0.022, 0.0) if w.slot != 2 else Vector3.ZERO)
 	var ads := Vector3(0, -Gunsmith.SIGHT[weapon][0], Gunsmith.SIGHT[weapon][1])
 	view.position = hip.lerp(ads, aim) + Vector3(sin(bob) * 0.008, absf(cos(bob)) * 0.008, 0) * (1.0 - aim * 0.7)
 	view.rotation = Vector3(0.0 if w.slot != 2 else 1.1, 0, 0)
@@ -576,7 +586,8 @@ func enter(v: Vehicle, st: int) -> void:
 	cam.fov = 78
 	third = chase
 	ars.p = self; ars.enter(v)
-	aim_d = Vector2(v._yaw(), 0); aim_idle = 9.0
+	aim_d = Vector2(v._yaw(), 0); aim_idle = 9.0; was_helped = false; climb_out = false
+	if v.kind == "jet" and st == 0: main.hud.note("Gyro: %s.  Press N to change it." % GYROS[gyro])
 	chase_yaw = v._yaw(); idle = 9.0; ride_t = 0.0; prone = false; peek = 0.0; climb_from = v.global_transform.affine_inverse() * cam.global_transform
 
 var ars := Arsenal.new()
@@ -656,6 +667,7 @@ func _ride(dt: float, typing: bool) -> void:
 	if seat == 0:
 		var i := {"throttle": 0.0, "steer": 0.0, "up": 0.0, "brake": false, "mx": lead.x, "my": lead.y}
 		if invert_y: i.my = -lead.y
+		i.gyro = gyro
 		if not typing:
 			i.throttle = Input.get_axis("back", "fwd"); i.steer = Input.get_axis("right", "left")
 			if veh.kind == "jet":
@@ -664,6 +676,21 @@ func _ride(dt: float, typing: bool) -> void:
 					i.steer = float(Input.is_physical_key_pressed(KEY_LEFT)) - float(Input.is_physical_key_pressed(KEY_RIGHT))
 				i.my = clampf(i.my + (float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP))) * (-1.0 if invert_y else 1.0), -1, 1)
 			i.up = Input.get_axis("crouch", "jump"); i.brake = Input.is_action_pressed("jump")
+		if veh.kind == "jet" and not typing and Input.is_action_just_pressed("gyro") and not main.fun.lesson(): # round the stages while flying
+			set_gyro(posmod(gyro + 1, 5)); aim_d = Vector2(veh._yaw(), clampf(asin(clampf(-veh.global_basis.z.y, -1, 1)), -_steep(), _steep())); lead = Vector2.ZERO; main.hud.note("Gyro: %s.  %s" % [GYROS[gyro], GYRO_SAYS[gyro]])
+		if veh.kind == "jet" and not easy:
+			if absf(i.my) > 0.03 or absf(i.mx) > 0.03 or absf(i.throttle) > 0.1: aim_idle = 0.0
+			if veh.on_ground: climb_out = veh.speed > 25.0 and i.throttle > -0.1 and gyro < 4
+			elif lead.length() > 0.12 or absf(i.get("roll", 0.0)) > 0.05 or i.throttle < -0.1 or veh.global_position.y - W.height(Vector2(veh.global_position.x, veh.global_position.z)) > 90.0: climb_out = false # yours from here
+		# with some gyro left, it still takes off by itself, and lands by itself when the tower has cleared you and you let go
+		var helped: bool = veh.kind == "jet" and not easy and gyro < 4 and (veh.on_ground or climb_out or main.atc.veh == veh and main.atc.state == "final" and aim_idle > 2.0)
+		if veh.kind == "jet" and not easy and not veh.on_ground and not veh.air.is_empty(): veh.air["flown"] = true; if gyro < 4: FlyHelp.wheels(veh, main.atc.veh == veh and main.atc.state == "final")
+		if helped and not was_helped and not climb_out: aim_d = Vector2(veh._yaw(), clampf(veh.velocity.y / maxf(veh.velocity.length(), 1.0), -0.5, 0.5))
+		was_helped = helped
+		if helped:
+			aim_idle += dt
+			i = FlyHelp.fly(veh, aim_d, aim_idle, i, main.atc, dt); aim_d = i.aim
+		elif veh.kind == "jet" and not easy: aim_idle += dt
 		if veh.kind == "jet" and easy:
 			aim_idle += dt
 			var ky := Vector2.ZERO
@@ -754,6 +781,7 @@ func _view(dt: float) -> void:
 	cam.rotate_object_local(Vector3.RIGHT, kick * 0.01)
 	if Input.is_action_pressed("aim") and not main.hud.busy(): cam.fov = lerpf(cam.fov, 35, dt * 8)
 	else: cam.fov = lerpf(cam.fov, 78 + clampf(absf(veh.speed) * 0.12, 0, 14), dt * 5)
+	Look.zoomed(cam.fov, main.scenery)
 
 func _law(dt: float) -> void:
 	if main.fun.mine(): return # the roads are closed for the event

@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, depth_draw_never;
 // Car windows and lamp covers: clear looking straight through, a mirror at the edges.
 uniform vec3 colour : source_color = vec3(0.02, 0.028, 0.028); uniform float dark = 0.40;
-instance uniform float hurt = 0.0;
+instance uniform float hurt : instance_index(2) = 0.0;
 // Crumpled by crashes: the ends fold in first, and it always folds the same way.
 vec3 crumple(vec3 p, float h) {
 	float e = smoothstep(0.9, 2.3, abs(p.z)); vec3 q = floor(p * 2.6) + 0.5; vec3 f = smoothstep(0.0, 1.0, fract(p * 2.6)); float s = 0.0;

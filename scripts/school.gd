@@ -70,7 +70,7 @@ static func spot(les: int, j: int) -> Array:
 func ended() -> void:
 	step = -1; mark = Vector3.INF; told = false
 	if ring: ring.queue_free(); ring = null
-	if was_easy != null: Player.easy = was_easy; was_easy = null
+	if was_easy != null: Player.set_gyro(Player.gyro); was_easy = null
 
 func _enter(n: int) -> void:
 	step = n; turned = 0.0; held = 0.0; mark = Vector3.INF; best = INF; late = 0.0
@@ -102,7 +102,7 @@ func tick(dt: float) -> void:
 	if step < 0:
 		from = n.global_position; var y := n._yaw(); fwd = Vector2(-sin(y), -cos(y)); told = false
 		if was_easy == null: was_easy = Player.easy
-		Player.easy = true
+		Player.easy = true; Player.simple = true
 		_enter(0)
 	if step >= L.size():
 		if not told: told = true; G.act("school_done")

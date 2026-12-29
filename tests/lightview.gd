@@ -18,7 +18,7 @@ func _init() -> void:
 		for h in a.slice(2):
 			G.s.hour = float(h); M.scenery.set_sky(float(h), 0, 9.0, false)
 			for q in a[1].split(","):
-				Look.set_quality(int(q), M); P.yaw = e[2]; for i in 130: await process_frame
+				load("res://scripts/look.gd").set_quality(int(q), M); P.yaw = e[2]; for i in 130: await process_frame
 				root.get_texture().get_image().save_jpg("%s/l_%s_%s_%s.jpg" % [a[0], e[0], h, q], 0.92)
 				var t := Time.get_ticks_usec(); RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true); var gpu := 0.0
 				for i in 60: P.yaw = e[2] + i * 0.004; await process_frame; gpu += RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())

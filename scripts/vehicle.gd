@@ -77,7 +77,33 @@ func dress(c: String, f: int) -> void:
 	coat = c
 	var k := key(model, f) + ("" if c == "Standard" else "|" + c)
 	if not meshes.has(k): meshes[k] = _build(model, f, c)
-	for nm in meshes[k]: if parts.has(nm) and parts[nm] is MeshInstance3D: parts[nm].mesh = meshes[k][nm][0]
+	for nm in meshes[k]:
+		if not parts.has(nm) or not parts[nm] is MeshInstance3D: continue
+		parts[nm].mesh = meshes[k][nm][0]
+		if meshes[k][nm].size() > 2 and lighter.has(nm): for i in 3: if lighter[nm][i] != null: lighter[nm][i].mesh = meshes[k][nm][2][i % 2]
+
+## Further away a vehicle is drawn with much simpler pieces, and those also throw the shadow of the detailed one.
+var lighter := {}            # piece: [seen at middle distance, seen far off, only a shadow, how far it can be seen at all]
+func _light(mi: MeshInstance3D, far: Array, nm: String) -> void:
+	var l := []
+	for i in 3:
+		if i == 2 and nm == "glass": l.append(null); continue
+		var c := MeshInstance3D.new(); c.mesh = far[i % 2]; mi.add_child(c); l.append(c)
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if nm == "glass" else (GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if i == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	l.append(mi.visibility_range_end); lighter[nm] = l; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## How close the detailed pieces start depends on the graphics setting.
+static var magnify := 1.0 # looking through a scope brings far things close, so they get their detail back
+static func steps(l: float) -> Vector2: return Vector2([12.0, 18.0, 26.0, 45.0][maxi(Look.quality, 0)] + l * (0.5 if l < 6.5 else 1.2), [40.0, 60.0, 85.0, 140.0][maxi(Look.quality, 0)] + l) * magnify
+func reach() -> void:
+	var r := steps(spec.size.z); var a := r.x; var b := r.y
+	for nm in lighter:
+		var l: Array = lighter[nm]; parts[nm].visibility_range_end = a
+		l[0].visibility_range_begin = a; l[0].visibility_range_end = minf(b, l[3]); l[1].visibility_range_begin = minf(b, l[3]); l[1].visibility_range_end = l[3] + 1.0
+		if l[2] != null: l[2].visibility_range_end = a
+func _tell(nm: String, what: String, v: float) -> void:
+	if not parts.get(nm) is GeometryInstance3D: return
+	parts[nm].set_instance_shader_parameter(what, v)
+	if lighter.has(nm): for i in 2: lighter[nm][i].set_instance_shader_parameter(what, v)
 
 static func warm(m: String, f: int) -> void:
 	var k := key(m, f)
@@ -142,6 +168,8 @@ func setup(v: Dictionary) -> void:
 		if nm == "glass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # clear glass throws no shadow worth drawing
 		if nm == "sw": mi.basis = Basis(Vector3.RIGHT, -0.4)
 		parts[nm] = mi
+		if e.size() > 2: _light(mi, e[2], nm)
+	add_to_group("light"); reach()
 	if spec.has("mil"):
 		for s in [-1, 1]:
 			var q := MeshInstance3D.new()
@@ -536,7 +564,7 @@ func _fly(inp: Dictionary, dt: float, th: float, fuel: float) -> void:
 	else: throttle = clampf(throttle + th * dt * 0.5, 0, 1)
 	air.thr = move_toward(air.thr, throttle, dt / d.spool)
 	var stick := Vector2(clampf(inp.mx, -1, 1), clampf(inp.my, -1, 1))
-	self.stick = stick
+	self.stick = stick; air.gyro = inp.get("gyro", 3)
 	var wnd := Flight.wind(G.s.day, G.s.hour, G.s.weather)
 	var sn := stance(global_position, _yaw())
 	var gy: float = sn[0]
@@ -617,14 +645,14 @@ func _muck(dt: float) -> void:
 	muck = clampf(muck, 0.0, 1.0)
 	if absf(muck - muck_shown) < 0.02: return
 	muck_shown = muck
-	for k in parts: if parts[k] is GeometryInstance3D: parts[k].set_instance_shader_parameter("muck", muck * (0.35 if k in ["turret", "barrel"] else 1.0))
+	for k in parts: _tell(k, "muck", muck * (0.35 if k in ["turret", "barrel"] else 1.0))
 
 ## Bodywork folds and glass cracks as the shared condition drops.
 var dented := 0.0
 func _dents(h: float) -> void:
 	if not Realcar.has(model) or absf(h - dented) < 0.02: return
 	dented = h
-	for k in ["hull", "glass"]: if parts.get(k) is GeometryInstance3D: parts[k].set_instance_shader_parameter("hurt", smoothstep(0.08, 1.0, h))
+	for k in ["hull", "glass"]: _tell(k, "hurt", smoothstep(0.08, 1.0, h))
 
 ## Smoke, fire and soot, worked out from the shared condition so every player sees the same.
 func _injuries(dt: float) -> void:
@@ -647,6 +675,7 @@ func _injuries(dt: float) -> void:
 	if soot == null:
 		soot = StandardMaterial3D.new(); soot.albedo_color = Color(0.03, 0.028, 0.026, 0.88); soot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; soot.roughness = 1.0
 	for c in get_children(): if c is MeshInstance3D: c.material_overlay = soot if l == 3 else null
+	for nm in lighter: for i in 2: lighter[nm][i].material_overlay = soot if l == 3 else null
 	if l == 3: engine.stop(); if box: box.hush()
 	if l == 3: speed = 0.0; spin = 0.0
 
@@ -768,8 +797,28 @@ func _tyres(dt: float) -> void:
 			if p.distance_squared_to(mark[i]) < 9.0: Skids.lay(self, mark[i], p, up if driven else rest_up, 0.24, slip)
 			mark[i] = p
 
+## A parked vehicle rests, and only looks up now and then. Anything that moves it, or anyone getting in, wakes it at once.
+var steered := 0.0
+var distant := false
+var nap := 0.0
+var napped := 0.0
+var slept_at := Vector3.INF
+var slept_rot := Quaternion.IDENTITY
+func _rest() -> void:
+	if driven or ai or not riders.is_empty() or hurt_l in [1, 2] or moving > 0.02 or tv_age < 0.7 or not rest_t > 0.0: return
+	if parts.has("turret") and absf(angle_difference(parts.turret.rotation.y, turret_yaw)) > 0.01 or parts.has("gear") and parts.gear.position.y > 0.001 or global_position.distance_squared_to(t_pos) > 1.5: return
+	nap = minf(rest_t, 0.45); slept_at = t_pos; slept_rot = t_rot
+
 func _process(dt: float) -> void:
 	if not G.s.has("hour"): return # the host has just left
+	if nap > 0.0:
+		nap -= dt; napped += dt
+		if nap > 0.0 and not driven and not ai and riders.is_empty() and t_pos == slept_at and t_rot == slept_rot: return
+		dt = minf(napped, 1.0); nap = 0.0; napped = 0.0
+	elif not driven and kind in ["car", "bike", "tank"] and distant: # a car a long way off moves in slightly longer steps
+		napped += dt
+		if napped < 0.045: return
+		dt = napped; napped = 0.0
 	_injuries(dt)
 	_muck(dt)
 	_tyres(dt)
@@ -793,8 +842,9 @@ func _process(dt: float) -> void:
 		var fast := moving > 0.3 and d > 0.002
 		if not flying and (rest_t <= 0 or (land and fast)):
 			var far := global_position.distance_squared_to(get_viewport().get_camera_3d().global_position)
-			rest_t = randf_range(0.4, 0.7) if far < 62500 else 0.9
-			if far < 160000 and (not fast or far < 62500):
+			rest_t = randf_range(0.4, 0.7) if far < 62500 else 0.9; distant = far > 40000.0
+			if fast and far > 3600.0 and rest_y == rest_y and (Engine.get_process_frames() + get_index()) % 3 != 0: pass # further off, feeling for the road every third frame is plenty
+			elif far < 160000 and (not fast or far < 62500):
 				var yw := t_rot.get_euler().y
 				var sn := stance(global_position, yw)
 				if land or absf(t_pos.y - sn[0]) < 0.75:
@@ -828,7 +878,7 @@ func _process(dt: float) -> void:
 		var am: int = G.s.vehicles.get(vid, {}).get("ammo", {}).get("Missiles", 6) if G.s.has("vehicles") else 6
 		if am != left_m: left_m = am; for i in 10: if parts.has("m%d" % i): parts["m%d" % i].visible = i < am
 	if parts.has("w4"): for i in 2: parts["w%d" % (4 + i)].rotation = parts["w%d" % (2 + i)].rotation
-	if parts.has("sw"): parts.sw.basis = Basis(Vector3.RIGHT, -0.4) * Basis(Vector3.BACK, steer * 1.6)
+	if parts.has("sw") and steer != steered: steered = steer; parts.sw.basis = Basis(Vector3.RIGHT, -0.4) * Basis(Vector3.BACK, steer * 1.6)
 	if parts.has("p0") and occupied: for i in 4: parts["p%d" % i].rotation.z += dt * 38.0
 	if parts.has("flame"):
 		var burn := throttle if driven else (1.0 if moving > 60 and occupied else 0.0)
@@ -839,7 +889,7 @@ func _process(dt: float) -> void:
 		parts.bar_r.visible = not on or odd; parts.bar_b.visible = not on or not odd
 		if ai and not radio.playing: radio.stream = Sfx.get_sound("siren"); radio.max_distance = 260; radio.unit_size = 9; radio.volume_db = -9; radio.play()
 	lamp.visible = occupied and (G.s.hour > 18.6 or G.s.hour < 6.2 or G.s.weather >= 2) and global_position.distance_squared_to(get_viewport().get_camera_3d().global_position) < 6400
-	if Realcar.has(model) and lamp.visible != lit_up: lit_up = lamp.visible; parts.hull.set_instance_shader_parameter("lit", 1.0 if lit_up else 0.0)
+	if Realcar.has(model) and lamp.visible != lit_up: lit_up = lamp.visible; _tell("hull", "lit", 1.0 if lit_up else 0.0)
 	if occupied:
 		var sp := absf(speed) if driven else moving
 		if box: box.tick(sp / spec.top, pedal if driven else -1.0, wspin, dt, driven and speed < -0.3)
@@ -851,3 +901,4 @@ func _process(dt: float) -> void:
 	else:
 		if engine.playing: engine.stop()
 		if box: box.hush(); box.rev = 0.0; box.g = 1
+		_rest()

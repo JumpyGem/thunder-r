@@ -13,6 +13,7 @@ Only things that are free to share in a public game go in, CC0 if possible. Noth
 | Guns, soldiers, camouflage and sounds | `assets/guns`, `assets/people` and the first scene | Made from scratch for our own Frontline game | Our own pack | Our own |
 | 7 jets, 3 helicopters, cargo plane, airliner, Wren, missiles and cockpits | `assets/aircraft` | Made for Thunder R with `art/blender/jets.py` | Our own | Our own |
 | Ridgeback off-roader and 16 road cars, guard post, six of the weapons, trees and rocks | `art/blender`, `assets/cars`, `assets/guns`, `assets/world` | Made for Thunder R | Our own scripts | Our own |
+| Checkpoint test scene | `assets/scene`, `shaders/scene` | The guard post, off-roader, trees and shaders are made for Thunder R; the soldier, rifle and arms are from our own Frontline pack; textures and props are the Poly Haven ones marked "first scene" below | See each row below | Our own and CC0 |
 | Sky, clouds, ground, wall, water and paint shaders | `shaders`, `art/scene1/sh` | Made for Thunder R | Our own | Our own |
 | asphalt_02 (texture) | first scene and world | Poly Haven | [polyhaven.com/a/asphalt_02](https://polyhaven.com/a/asphalt_02) | [CC0](https://polyhaven.com/license) |
 | brown_mud_leaves_01 (texture) | first scene and world | Poly Haven | [polyhaven.com/a/brown_mud_leaves_01](https://polyhaven.com/a/brown_mud_leaves_01) | [CC0](https://polyhaven.com/license) |

@@ -3,7 +3,7 @@ extends Node3D
 ## Real blades of grass round the player, made in squares on other threads as you walk.
 
 const CELL := 16.0
-const REACH := [18.0, 34.0, 52.0, 75.0]
+const REACH := [15.0, 34.0, 52.0, 75.0]
 const THICK := [5.0, 8.0, 11.0, 13.0]    # clumps to the square metre
 var focus := Vector3.ZERO
 var cells := {}

@@ -10,6 +10,7 @@ var queue := {}        # junction -> {driver id: {t, din, dout, go, seen}}
 var clock := 0.0
 var scan := 0.0
 
+var still := {}
 func tick(dt: float) -> void:
 	clock += dt; scan -= dt
 	if scan > 0: return
@@ -21,14 +22,18 @@ func tick(dt: float) -> void:
 		else: _put(m.box)
 	for id in main.vehicles:
 		if mem.has(id): continue
-		var v: Vehicle = main.vehicles[id]; var p := v.global_position
+		var v: Vehicle = main.vehicles[id]
+		if v.nap > 0.0 and still.has(id) and still[id].at == v.slept_at: _put(still[id]); continue # parked, and noted down last time
+		var p := v.global_position
 		if v.kind in ["jet", "heli"] and p.y > W.height(Vector2(p.x, p.z)) + 6.0: continue
 		var sz: Vector3 = D.VEHICLES[v.model].size; var vel: Vector3 = v.velocity if v.driven else v.tv
 		var f := -v.global_basis.z
-		_put({"id": id, "p": Vector2(p.x, p.z), "f": Vector2(f.x, f.z).normalized(), "v": Vector2(vel.x, vel.z).length(), "l": sz.z / 2.0, "w": minf(sz.x, 6.0) / 2.0, "ai": false})
+		var e := {"id": id, "p": Vector2(p.x, p.z), "f": Vector2(f.x, f.z).normalized(), "v": Vector2(vel.x, vel.z).length(), "l": sz.z / 2.0, "w": minf(sz.x, 6.0) / 2.0, "ai": false, "at": v.slept_at}
+		_put(e); if v.nap > 0.0: still[id] = e
+		else: still.erase(id)
 	for q in main.ai.players(): if not main.seats.has(q.id): _put({"id": q.id, "p": Vector2(q.pos.x, q.pos.z), "f": Vector2.UP, "v": 0.0, "l": 0.5, "w": 0.5, "ai": false, "walk": true})
 	for c in main.ai.civ.values(): _put({"id": c.id, "p": Vector2(c.pos.x, c.pos.z), "f": Vector2.UP, "v": 0.0, "l": 0.35, "w": 0.35, "ai": false, "walk": true})
-	for b in main.ai.bots.values(): if b.active and b.veh == "": _put({"id": b.id, "p": Vector2(b.pos.x, b.pos.z), "f": Vector2.UP, "v": 0.0, "l": 0.35, "w": 0.35, "ai": false, "walk": true})
+	for b in main.ai.bots.values(): if b.active and b.veh == "" and b.get("gap", 0.0) < 160000.0: _put({"id": b.id, "p": Vector2(b.pos.x, b.pos.z), "f": Vector2.UP, "v": 0.0, "l": 0.35, "w": 0.35, "ai": false, "walk": true})
 	for j in queue.keys():
 		for id in queue[j].keys(): if clock - queue[j][id].seen > 0.5: queue[j].erase(id)
 		if queue[j].is_empty(): queue.erase(j)

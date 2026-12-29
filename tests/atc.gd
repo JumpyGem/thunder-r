@@ -11,7 +11,7 @@ func _init() -> void:
 	G.save_path = "user://atc%d.save" % OS.get_process_id()
 	M = load("res://main.tscn").instantiate(); root.add_child(M); await process_frame
 	G.host_world(false); P = M.player
-	var simple := OS.has_environment("EASY"); P.invert_y = false; P.easy = simple
+	var simple := OS.has_environment("EASY"); P.invert_y = false; P.set_gyro(1 if simple else 4)
 	var only := OS.get_environment("PLANE")
 	var FL := int(OS.get_environment("FLD")); var HB: Dictionary = W.base_of(FL)
 	for cs in (["Fighter jet", "Cargo plane"] if FL == 0 and only in ["", "Fighter jet", "Cargo plane"] else [only]):

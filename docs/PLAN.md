@@ -22,7 +22,7 @@ The game stays playable the whole way through. One realistic soldier and one pai
 
 - Mouse back makes planes and helicopters go down, mouse forward makes them climb.
 - A and D roll planes in the air, all the way round, and steer on the ground.
-- Simple flying is on by default. Shift flies straight and level. Passing all five flying lessons lets you fly.
+- Jets have five stages of gyro (N). Light is on by default: the mouse moves the flaps. On Full and Strong, Shift flies straight and level. Passing all five flying lessons lets you fly.
 - Helicopters fly like a sim with no limit on the angle. L unlocks the view, and passengers can always look around.
 - Cars grip in normal bends and drifts are easy to hold. Burnouts and spins only happen when pushed.
 - The V10 sounds and gear changes on the sports cars.

@@ -54,26 +54,39 @@ static func glass(m: String) -> ShaderMaterial:
 		var r := ShaderMaterial.new(); r.shader = load("res://shaders/carglass.gdshader"); r.set_shader_parameter("dark", S[m].get("dark", 0.40)); mats[k] = r
 	return mats[k]
 
-static func path(m: String) -> String: return "res://assets/cars/%s.glb" % S[m].file
+static func path(m: String, far := false) -> String: return "res://assets/cars/%s%s.glb" % [S[m].file, "_far" if far else ""]
 
 ## Starts loading a car in the background. Only the engine's own loader may do this: two threads calling load() on these files can lock the game up.
 static func prepare(m: String) -> void:
-	if not scenes.has(S[m].file) and ResourceLoader.load_threaded_get_status(path(m)) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(path(m))
+	if DisplayServer.get_name() == "headless": return # without graphics the engine cannot make meshes on two threads at once
+	if not scenes.has(S[m].file): for p in [path(m), path(m, true)]: if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(p)
 ## Loads still running when the game closes would crash it, so they are seen through first.
 static func finish() -> void:
 	for m in S:
-		for p in [path(m)]: if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: ResourceLoader.load_threaded_get(p)
-static func is_loaded(m: String) -> bool: return scenes.has(S[m].file) or ResourceLoader.load_threaded_get_status(path(m)) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+		for p in [path(m), path(m, true)]: if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: ResourceLoader.load_threaded_get(p)
+static func is_loaded(m: String) -> bool: return scenes.has(S[m].file) or [path(m), path(m, true)].all(func(p): return ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
+
+## The paint belongs to the mesh, so every colour needs its own. Copying one means fetching it back from the graphics card, which is slow, so the first colour just takes the original.
+static func mine(me: ArrayMesh) -> ArrayMesh:
+	if me.has_meta("taken"): return me.duplicate()
+	me.set_meta("taken", true); return me
 
 ## Main thread only.
 static func build(m: String, col: Color, c2 := Color.BLACK) -> Dictionary:
 	var f: String = S[m].file
-	if not scenes.has(f): scenes[f] = ResourceLoader.load_threaded_get(path(m)) if ResourceLoader.load_threaded_get_status(path(m)) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED] else load(path(m))
-	var root: Node = scenes[f].instantiate(); var out := {}
+	if not scenes.has(f): scenes[f] = [path(m), path(m, true)].map(func(p): return ResourceLoader.load_threaded_get(p) if ResourceLoader.load_threaded_get_status(p) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED] else load(p))
+	var root: Node = scenes[f][0].instantiate(); var out := {}
 	for n in root.find_children("*", "MeshInstance3D", true, false):
-		var me: ArrayMesh = n.mesh.duplicate() # the paint belongs to the mesh, and each colour has its own
+		var me: ArrayMesh = mine(n.mesh) # the paint belongs to the mesh, and each colour has its own
 		for i in me.get_surface_count(): me.surface_set_material(i, glass(m) if n.name == "glass" else paint(m, col, c2))
 		out[String(n.name)] = [me, n.position]
+	root.free(); root = scenes[f][1].instantiate() # the light pieces, called hull_1, hull_2 and so on
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(n.name); var of := nm.left(-2)
+		if not out.has(of): continue
+		if out[of].size() < 3: out[of].append([null, null])
+		var me: ArrayMesh = mine(n.mesh); for i in me.get_surface_count(): me.surface_set_material(i, glass(m) if of == "glass" else paint(m, col, c2))
+		out[of][2][int(nm.right(1)) - 1] = me
 	root.free(); return out
 
 static func eye(m: String, seat: int) -> Vector3:

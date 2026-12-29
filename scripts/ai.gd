@@ -56,10 +56,16 @@ func tick(dt: float) -> void:
 		var b: Dictionary = bots[id]
 		var q: Dictionary = G.s.members.get(id, {})
 		if q.is_empty(): bots.erase(id); continue
-		b.active = false
+		b.active = false; var gap := INF
+		for p in ps: gap = minf(gap, p.pos.distance_squared_to(b.pos))
+		b.gap = gap
 		for p in ps: if absf(p.pos.x - b.pos.x) < 1750 and absf(p.pos.z - b.pos.z) < 1750: b.active = true; break
 		if not b.active and b.veh == "" and not b.raid and q.job.is_empty() and not b.has("op") and not b.has("chute") and not b.has("party"): continue
-		_bot(b, q, dt)
+		# soldiers going about their day far from every player take fewer, longer steps
+		b.late = b.get("late", randf() * 0.08) + dt
+		if gap > 2500.0 and b.late < (0.1 if gap > 14400.0 else 0.04) and b.veh == "" and b.tgt == "" and not b.raid and b.heal == "" and not b.has("chute") and not b.has("op") and not q.has("sq"): continue
+		var step: float = b.late; b.late = 0.0
+		_bot(b, q, step)
 		q.pos = b.pos
 	tac.tick(dt)
 	border.tick(ps, dt)
@@ -495,10 +501,13 @@ func _town(ps: Array, dt: float) -> void:
 				c.path = W.route(s, Vector2(c.pos.x, c.pos.z), rng.randi() % s.buildings.size()); c.i = 0; c.t = rng.randf_range(4, 25)
 	for id in cars.keys():
 		var c: Dictionary = cars[id]
-		var top := 21.0
 		var here := Vector2(c.pos.x, c.pos.z)
-		for s in W.sites: if s.c.distance_to(here) < 260: top = 10.0
-		if not traffic.follow(id, c.model, c, top, dt): continue
+		c.late = c.get("late", 0.0) + dt; c.look = c.get("look", 0.0) - dt
+		c.skip = c.late < 0.035 and ps.all(func(p): return p.pos.distance_squared_to(c.pos) > 40000.0)
+		if c.skip: continue
+		var step: float = c.late; c.late = 0.0
+		if c.look <= 0.0: c.look = 0.4; c.top = 10.0 if W.sites.any(func(s): return s.c.distance_to(here) < 260) else 21.0
+		if not traffic.follow(id, c.model, c, c.top, step): continue
 		var ds := W.sites.filter(func(s): return s.type == "town" and s.c.distance_to(here) > 500 and s.c.distance_to(here) < 16000) # arrived: off to somewhere else
 		var to: Dictionary = ds[rng.randi() % ds.size()]
 		c.path = W.path(here, to.c + to.gates[0] * 0.4); c.i = 1

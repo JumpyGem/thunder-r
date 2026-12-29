@@ -22,5 +22,7 @@ void fragment() {
 		float shell = smoothstep(0.1, 0.18, c.r) * smoothstep(0.6, 0.7, 1.0 - c.g / max(c.r, 0.001)) * (1.0 - smoothstep(1.4, 2.0, c.g / max(c.b, 0.001))); worn = max(worn, shell); // red cartridges are not painted
 		c = mix(p, c, worn); ro = mix(clamp(rough + (ro - 0.45) * 0.4, 0.08, 1.0), ro, max(worn, 1.0 - max(is_hard, camo))); met = mix(met, mix(shine, met, worn), is_hard);
 	}
-	ALBEDO = c; ROUGHNESS = ro; METALLIC = met; AO = o.r; NORMAL_MAP = texture(nor, UV).rgb;
+	// the finish itself is left exactly as it was baked: evening it out makes steel look like plastic
+	float deep = o.r * o.r; if (paint < 0.5) c *= mix(1.0, 0.86, smoothstep(0.3, 0.7, met) * (1.0 - smoothstep(0.05, 0.2, dot(c, vec3(0.3, 0.6, 0.1)))));
+	ALBEDO = c; ROUGHNESS = ro; METALLIC = met; AO = deep; AO_LIGHT_AFFECT = 0.35; NORMAL_MAP = texture(nor, UV).rgb;
 }
