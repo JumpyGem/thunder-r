@@ -103,7 +103,7 @@ const CAMO := ["multi", "desert", "wood", "wood", "night"]
 ## The realistic body. The joints are empty nodes that pose() moves, and the skeleton copies them.
 func _real(hip: Node3D, lk: Dictionary, f: int, rank: int, civ: int, h: int) -> void:
 	var skin := Color(lk.skin); var hair := Color(lk.hair)
-	who = lk.get("body", "man"); var g := Looks.worn(id, lk, rank, civ); var build: String = lk.get("build", "average") + ("" if "vest" in g else "_light"); var tall := clampf(float(lk.get("tall", 1.0)), Soldier.TALL[0], Soldier.TALL[1]); fit = Soldier.skin(who, build, tall); var k: float = fit.k
+	who = lk.get("body", "man"); var suit := "man2" if lk.get("make", "") == "own" and who == "man" else who; var g := Looks.worn(id, lk, rank, civ); var build: String = lk.get("build", "average") + ("" if "vest" in g else "_light"); var tall := clampf(float(lk.get("tall", 1.0)), Soldier.TALL[0], Soldier.TALL[1]); fit = Soldier.skin(suit, build, tall); var k: float = fit.k
 	var at := func(n: String, p: Vector3, to: Node3D): var j := Node3D.new(); j.position = p; to.add_child(j); parts[n] = j
 	at.call("body", Vector3(0, 0.05 * k, 0), hip); at.call("head", Vector3(0, 0.55 * k, 0), parts.body)
 	for s in [["l", -1.0], ["r", 1.0]]:
@@ -119,18 +119,19 @@ func _real(hip: Node3D, lk: Dictionary, f: int, rank: int, civ: int, h: int) -> 
 	for x in Looks.GEAR: if x in g: (up if x in Soldier.ON_HEAD else wear).append(x)
 	if hat == "helmet": up.append("helmet")
 	else: up = up.filter(func(x): return x == "mask") # goggles, headset and night vision are fixed to the helmet
+	if suit == "man2": wear.erase("hem")
 	var cloth: Color = TINT[f]; var legs := Color.TRANSPARENT; var kit := Color.WHITE
 	if civ == 1: cloth = Color(TOPS[h % TOPS.size()]); legs = Color(LEGS[h / 7 % LEGS.size()]); kit = Color("6b5644")
 	elif civ == 2: cloth = Color("1c2a42"); legs = Color("141a26"); kit = Color("30343c")
 	elif lk.get("wear", "") == "plain": cloth = Color(lk.get("top", "4a4f45")); legs = Color(lk.get("legs", "3a3a35"))
-	real = Soldier.body(who, build, tall, wear, CAMO[f], cloth, kit, skin, hair, legs); add_child(real)
+	real = Soldier.body(suit, build, tall, wear, CAMO[f], cloth, kit, skin, hair, legs); add_child(real)
 	shaped = {"l": "relax", "r": "relax"}; palms = Hands.add(real, who, tall, "gloves" in g, (Color("2a2b2c") if f in [2, 4] or civ == 2 else Color("3b382f")) if "gloves" in g else skin)
-	var top := Node3D.new(); top.position.y = .018; top.scale = Vector3.ONE * tall; parts.head.add_child(top); face = Face.head(bare); top.add_child(face)
-	if not up.is_empty(): top.add_child(Soldier.on_head(who, up, [Soldier.material(who, false, CAMO[f], TINT[f], kit, skin, hair), Soldier.material(who, true, CAMO[f], TINT[f], kit, skin, hair)]))
+	var top := Node3D.new(); top.position.y = .018 if suit != "man2" else -.030; top.scale = Vector3.ONE * tall; parts.head.add_child(top); face = Face.head(bare); top.add_child(face)
+	if not up.is_empty(): top.add_child(Soldier.on_head(suit, up, [Soldier.material(suit, false, CAMO[f], TINT[f], kit, skin, hair), Soldier.material(suit, true, CAMO[f], TINT[f], kit, skin, hair)]))
 	if hat in ["beret", "cap"]: face.add_child(Face.hat(hat, Color("141a26") if civ == 2 else (D.FACTIONS[f].col.darkened(0.62) if hat == "beret" else D.FACTIONS[f].camo.darkened(0.15)), D.FACTIONS[f].col))
 
 const PISTOLS := ["M9", "Glock 17", "Desert Eagle"]
-const TINT := [Color.WHITE, Color.WHITE, Color(1.35, 1.2, .8), Color(.72, 1.0, 1.12), Color.WHITE] # Wind and River have the same pattern in different greens
+const TINT := [Color.WHITE, Color.WHITE, Color(1.18, 1.08, .86), Color(.80, .98, .98), Color.WHITE] # Wind and River have the same pattern in different greens
 const TOPS := ["6b2f2c", "2f4a63", "5a6048", "8a7a5c", "3a3d42", "a39a88", "4d3a52", "7d5530", "2f5a50", "9aa3a8"]
 const LEGS := ["2a3547", "3c3a36", "5c5242", "1f2226", "4a4f58"]
 const JOINTS := ["hip", "body", "head", "al", "fl", "hl", "ar", "fr", "hr", "ll", "sl", "tl", "lr", "sr", "tr"]

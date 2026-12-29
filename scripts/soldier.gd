@@ -11,7 +11,8 @@ const ON_HEAD := ["helmet", "goggles", "headset", "nvg", "mask"]
 const AT := {"man": {"k": 1.0, "l": [Vector3(-.19, 1.46, -.02), Vector3(-.22, 1.225, -.235), Vector3(.075, 1.43, -.55)], "r": [Vector3(.2, 1.46, 0), Vector3(.31, 1.24, -.05), Vector3(.135, 1.405, -.28)],
 		"ll": [Vector3(-.095, .93, .01), Vector3(-.14, .52, -.08), Vector3(-.15, .14, -.07)], "lr": [Vector3(.095, .93, .01), Vector3(.15, .52, 0), Vector3(.17, .14, .09)], "gun": Vector3(.112, 1.494, -.39)},
 	"woman": {"k": .95, "l": [Vector3(-.155, 1.385, -.02), Vector3(-.19, 1.17, -.205), Vector3(.048, 1.355, -.505)], "r": [Vector3(.165, 1.385, 0), Vector3(.265, 1.175, -.04), Vector3(.105, 1.335, -.25)],
-		"ll": [Vector3(-.09, .883, .009), Vector3(-.133, .494, -.076), Vector3(-.142, .133, -.067)], "lr": [Vector3(.09, .883, .009), Vector3(.142, .494, 0), Vector3(.161, .133, .085)], "gun": Vector3(.084, 1.419, -.356)}}
+		"ll": [Vector3(-.09, .883, .009), Vector3(-.133, .494, -.076), Vector3(-.142, .133, -.067)], "lr": [Vector3(.09, .883, .009), Vector3(.142, .494, 0), Vector3(.161, .133, .085)], "gun": Vector3(.084, 1.419, -.356)},
+	"man2": {"k": 1.0, "own": true, "l": [Vector3(-0.1883, 1.4606, 0.0054), Vector3(-0.3049, 1.1824, 0.0107), Vector3(-0.3980, 0.9416, -0.0556)], "r": [Vector3(0.1883, 1.4606, 0.0054), Vector3(0.3049, 1.1824, 0.0107), Vector3(0.3980, 0.9416, -0.0556)], "ll": [Vector3(-0.0963, 0.9416, 0.0000), Vector3(-0.1423, 0.5082, 0.0128), Vector3(-0.1840, 0.0910, 0.0589)], "lr": [Vector3(0.0963, 0.9416, 0.0000), Vector3(0.1423, 0.5082, 0.0128), Vector3(0.1840, 0.0910, 0.0589)], "gun": Vector3.ZERO}}
 const GUN_YAW := 0.1   # how far the rifle was turned when the models were made
 ## Body types: how thick the hips, chest, arms and legs are compared with the models.
 const BUILDS := {"slim": [.86, .86, .70, .80], "average": [.96, .97, .82, .92], "athletic": [.96, 1.04, .92, .97], "heavy": [1.22, 1.16, 1.0, 1.12],
@@ -34,7 +35,7 @@ static func skin(who: String, build := "average", tall := 1.0) -> Dictionary:
 	var from := func(b: Basis, at: Vector3, len_: float, want: float) -> Transform3D: return Transform3D(Basis.from_scale(Vector3(1, want / len_, 1)), Vector3.ZERO) * Transform3D(b, at).affine_inverse()
 	m[HIPS] = Transform3D(Basis.IDENTITY, Vector3(0, -.95 * k, 0)); m[CHEST] = Transform3D(Basis.IDENTITY, Vector3(0, -1.0 * k, 0)); m[HEAD] = Transform3D(Basis.IDENTITY, Vector3(-.01, -1.55 * k, 0))
 	for s in [["l", LUP], ["r", RUP]]:
-		var p: Array = a[s[0]]; var u: Vector3 = p[1] - p[0]; var f: Vector3 = p[2] - p[1]; var x := u.cross(f).normalized(); var fb := _along(f, x); var hb := Basis(Vector3.UP, GUN_YAW)
+		var p: Array = a[s[0]]; var u: Vector3 = p[1] - p[0]; var f: Vector3 = p[2] - p[1]; var x := u.cross(f).normalized(); var fb := _along(f, x); var hb := fb if a.has("own") else Basis(Vector3.UP, GUN_YAW)
 		m[s[1]] = from.call(_along(u, x), p[0], u.length(), UP * k); m[s[1] + 1] = from.call(fb, p[1], f.length(), FORE * k); m[s[1] + 2] = Transform3D(hb, p[2]).affine_inverse()
 		rel[s[0]] = fb.inverse() * hb; rel[s[0] + "at"] = hb.inverse() * (p[2] - a.gun)
 	for s in [["ll", LTHIGH], ["lr", RTHIGH]]:
@@ -61,24 +62,31 @@ static func mesh(who: String, far: bool, wear: Array) -> ArrayMesh:
 	for i in src.get_surface_count():
 		var g := src.surface_get_name(i)
 		if not g in wear: continue
-		var a := src.surface_get_arrays(i); var at := v.size(); var cc := PackedColorArray(); cc.resize(a[Mesh.ARRAY_VERTEX].size()); cc.fill(Color(0.58 if g in ["handl", "handr"] and not "gloves" in wear else GEAR.get(g, 1.0), 0, 0))
+		var head: bool = AT[who].has("own") and (g in ON_HEAD or g == "helmet")
+		var a := src.surface_get_arrays(i); var at := v.size(); var cc := PackedColorArray(); if a[Mesh.ARRAY_TANGENT] == null: a[Mesh.ARRAY_TANGENT] = PackedFloat32Array()
+		if a[Mesh.ARRAY_TEX_UV] == null: a[Mesh.ARRAY_TEX_UV] = PackedVector2Array()
+		cc.resize(a[Mesh.ARRAY_VERTEX].size()); cc.fill(Color(0.58 if g in ["handl", "handr"] and not "gloves" in wear else GEAR.get(g, 1.0), 0, 0))
 		if g == "wear": # green: trousers rather than shirt
 			var vv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var hem: float = .99 * AT[who].k
 			for q in cc.size(): cc[q].g = clampf(.5 + (hem - vv[q].y) * 1.25, 0.0, 1.0)
-		c.append_array(cc)
+		c.append_array(a[Mesh.ARRAY_COLOR] if AT[who].has("own") else cc)
 		var av: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ab: PackedInt32Array = a[Mesh.ARRAY_BONES]; var aw: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS] # where each bit of cloth is along and around its own limb, for the pattern
 		for q in av.size():
 			var wh := Vector3.ZERO; for e in range(q * 4, q * 4 + 4): if aw[e] > 0.01: wh += (binds.get_bind_pose(ab[e]) * av[q] + stand[ab[e]]) * aw[e]
-			cl.append_array([wh.x, wh.y, wh.z, 0.0])
+			cl.append_array([wh.x, wh.y + (1.8 if head else 0.0), wh.z, 0.0])
 		v.append_array(a[Mesh.ARRAY_VERTEX]); n.append_array(a[Mesh.ARRAY_NORMAL]); t.append_array(a[Mesh.ARRAY_TANGENT]); u.append_array(a[Mesh.ARRAY_TEX_UV]); b.append_array(a[Mesh.ARRAY_BONES]); w.append_array(a[Mesh.ARRAY_WEIGHTS])
 		for q in a[Mesh.ARRAY_INDEX]: ix.append(q + at)
 	out[Mesh.ARRAY_VERTEX] = v; out[Mesh.ARRAY_NORMAL] = n; out[Mesh.ARRAY_TANGENT] = t; out[Mesh.ARRAY_TEX_UV] = u; out[Mesh.ARRAY_BONES] = b; out[Mesh.ARRAY_WEIGHTS] = w; out[Mesh.ARRAY_COLOR] = c; out[Mesh.ARRAY_INDEX] = ix; out[Mesh.ARRAY_CUSTOM0] = cl
+	if u.is_empty(): out[Mesh.ARRAY_TANGENT] = null; out[Mesh.ARRAY_TEX_UV] = null
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); meshes[key] = m
 	return m
 
 static func material(who: String, far: bool, camo: String, cloth: Color, kit: Color, sk: Color, hair: Color, legs := Color.TRANSPARENT) -> ShaderMaterial:
 	var key := "%s%s%s%s%s%s%s%s" % [who, far, camo, cloth, kit, sk, hair, legs]
 	if mats.has(key): return mats[key]
+	if AT[who].has("own"):
+		var o := ShaderMaterial.new(); o.shader = load("res://shaders/soldier.gdshader"); o.set_shader_parameter("pal", PackedColorArray(PATTERN[camo].map(func(x): return Color(x)))); o.set_shader_parameter("blots", load("res://assets/people/camo.webp")); o.set_shader_parameter("noise", load("res://assets/world/tex/noise.webp"))
+		o.set_shader_parameter("cloth", cloth); o.set_shader_parameter("kit", kit); o.set_shader_parameter("plain", 1.0 if legs.a > 0 else 0.0); o.set_shader_parameter("legs", legs); mats[key] = o; return o
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/person.gdshader"); var p := "res://assets/people/" + who + ("_far" if far else "")
 	m.set_shader_parameter("pal", PackedColorArray(PATTERN[camo].map(func(x): return Color(x)))); m.set_shader_parameter("blots", load("res://assets/people/camo.webp")); m.set_shader_parameter("tex", load("%s_%s.webp" % [p, camo])); m.set_shader_parameter("nor", load(p + "_n.webp")); m.set_shader_parameter("orm", load(p + "_orm.webp"))
 	m.set_shader_parameter("cloth", cloth); m.set_shader_parameter("kit", kit); m.set_shader_parameter("skin", sk); m.set_shader_parameter("hair", hair); m.set_shader_parameter("plain", 1.0 if legs.a > 0 else 0.0); m.set_shader_parameter("legs", legs); mats[key] = m
@@ -100,6 +108,7 @@ static func body(who: String, build: String, tall: float, wear: Array, camo: Str
 static func on_head(who: String, wear: Array, m: Array) -> Node3D:
 	var n := Node3D.new(); var man := Transform3D(Basis.IDENTITY, Vector3(-.0373, -1.532, .004)) # the pack's men have their heads a little to the right
 	n.transform = man if who == "man" else Face.seat("woman") * Face.seat("man").affine_inverse() * man * Transform3D(Basis.from_scale(Vector3.ONE / .888), Vector3(0, -.1035 / .888, 0))
+	if AT[who].has("own"): n.transform = Face.seat("man")
 	for i in 3:
 		var mi := MeshInstance3D.new(); var key := "head%s%s%s" % [who, i > 0, wear]
 		if not meshes.has(key): var a := mesh(who, i > 0, wear).surface_get_arrays(0); a[Mesh.ARRAY_BONES] = null; a[Mesh.ARRAY_WEIGHTS] = null; meshes[key] = ArrayMesh.new(); meshes[key].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
