@@ -250,7 +250,7 @@ GUNS
 SOUND
   Phone > Sound has a separate volume for guns, engines, sirens, footsteps, weather, voices, the tower, music and alerts.
 
-SHOOTING FROM A PLANE (with "Easy flying" on)
+SHOOTING FROM A PLANE (gyro on Full or Strong)
   Small mouse moves nudge the nose. Big ones make a hard turn.
   Hold right click to zoom in. The nose then goes right onto the marker, so your guns hit what you point at.
 

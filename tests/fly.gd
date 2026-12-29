@@ -7,7 +7,7 @@ func _init() -> void:
 	var G = root.get_node("G"); var W = root.get_node("W")
 	G.save_path = "user://fly%d.save" % OS.get_process_id()
 	var M = load("res://main.tscn").instantiate(); root.add_child(M); await process_frame
-	G.host_world(false); G.s.auto = false; var P = M.player; P.invert_y = false; P.easy = false
+	G.host_world(false); G.s.auto = false; var P = M.player; P.invert_y = false; P.set_gyro(4)
 	for cs in ["Executive helicopter", "Fighter jet", "Cargo plane"]:
 		var v = G.s.vehicles.values().filter(func(x): return x.model == cs and x.fac == 0)[0]
 		var at: Vector3 = v.pos; var yaw: float = v.yaw
