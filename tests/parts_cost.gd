@@ -24,7 +24,7 @@ func _init() -> void:
 	for i in 1500: await physics_frame; if P.placed: break
 	var town: Dictionary = W.sites.filter(func(s): return s.has("lots") and not s.lots.is_empty())[0]
 	var spots := {"base": [Vector3(0, 0, 40), 0.5], "wood": [Vector3(-900, 0, 860), 0.0], "town": [Vector3(town.c.x, 0, town.c.y), 0.6]}
-	Look.set_quality(int(a[0]), M)
+	load("res://scripts/look.gd").set_quality(int(a[0]), M)
 	for sp in a[1].split(","):
 		P.teleport(spots[sp][0]); P.yaw = spots[sp][1]; P.pitch = -0.02
 		for i in 2000: await process_frame; if P.placed and i > 240 and not M.terrain.busy() and M.scenery.making.is_empty(): break

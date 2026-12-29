@@ -24,6 +24,7 @@ static func path(f: String) -> String: return "res://assets/aircraft/%s.glb" % f
 
 ## Starts loading in the background. Only the engine's own loader may do this: see Realcar.
 static func prepare(m: String) -> void:
+	if DisplayServer.get_name() == "headless": return # without graphics the engine cannot make meshes on two threads at once
 	for f in [S[m].file, S[m].file + "_far", "missile"] + ([] if S[m].file in ["island_airliner", "wren_two_seater", "main_battle_tank", "light_tank"] else ["pit_" + Cockpit.kind_of(m)]): if not scenes.has(f) and ResourceLoader.load_threaded_get_status(path(f)) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(path(f))
 ## Loads still running when the game closes would crash it, so they are seen through first.
 static func finish() -> void:
@@ -64,11 +65,11 @@ static func build(m: String, out: Dictionary, col: Color, c2: Color, own := fals
 	var p := pieces(S[m].file); var mt := paint(m, col, c2, own)
 	var far := pieces(S[m].file + "_far")
 	for nm in p:
-		var me: ArrayMesh = p[nm][0].duplicate(); for i in me.get_surface_count(): me.surface_set_material(i, glass() if nm == "glass" else mt)
+		var me: ArrayMesh = Realcar.mine(p[nm][0]); for i in me.get_surface_count(): me.surface_set_material(i, glass() if nm == "glass" else mt)
 		out[nm] = [me, p[nm][1]]
 		if not far.has(nm + "_1") or not far.has(nm + "_2"): continue
 		out[nm].append(["_1", "_2"].map(func(q):
-			var l: ArrayMesh = far[nm + q][0].duplicate(); for i in l.get_surface_count(): l.surface_set_material(i, glass() if nm == "glass" else mt)
+			var l: ArrayMesh = Realcar.mine(far[nm + q][0]); for i in l.get_surface_count(): l.surface_set_material(i, glass() if nm == "glass" else mt)
 			return l))
 	if S[m].has("tank"): out["barrel"][1] -= out["turret"][1] # the gun hangs on the turret
 	if out.has("m0"):
