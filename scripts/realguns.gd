@@ -89,7 +89,7 @@ static func _painted(m: Material, fi: String, w: String) -> Material:
 	var key := "%s|%s|%s" % [b.albedo_texture.get_rid().get_id(), fi, w == "Glock 17"]
 	if made.has(key): return made[key]
 	var s := ShaderMaterial.new(); s.shader = preload("res://shaders/gun.gdshader")
-	s.set_shader_parameter("col", b.albedo_texture); s.set_shader_parameter("nor", b.normal_texture); s.set_shader_parameter("orm", b.roughness_texture)
+	s.set_shader_parameter("col", b.albedo_texture); s.set_shader_parameter("nor", b.normal_texture); s.set_shader_parameter("orm", b.roughness_texture); s.set_shader_parameter("noise", Look.pic("tex/noise.webp"))
 	if PAINT.has(fi):
 		var p: Array = PAINT[fi]
 		s.set_shader_parameter("paint", 1.0); s.set_shader_parameter("hard", p[0]); s.set_shader_parameter("soft", p[1]); s.set_shader_parameter("shine", p[2]); s.set_shader_parameter("rough", p[3]); s.set_shader_parameter("camo", 1.0 if fi == "Woodland camo" else 0.0)

@@ -25,10 +25,11 @@ func _init() -> void:
 		v.pos = at; v.yaw = -PI / 2; n = M.vehicles[v.id]; n.global_position = at; n.t_pos = at; n.rotation = Vector3(0, -PI / 2, 0); n.t_rot = n.quaternion; n.velocity = Vector3.ZERO
 		P.global_position = at + Vector3(0, 0.3, 4); G.m().pos = P.global_position; M.ask_seat(v.id)
 	await seat.call(); await process_frame; await physics_frame; check(P.veh == n, "sat in the jet")
-	for g in [2, 3]: # W alone gets it off the ground
-		P.set_gyro(g); n.global_position = at; n.rotation = Vector3(0, -PI / 2, 0); n.velocity = Vector3.ZERO; n.speed = 0; n.throttle = 0; n.air = {}; n.on_ground = true; v.hp = n.spec.hp; Input.action_press("fwd"); var top := 0.0
+	for g in ([3, 2] if OS.has_environment("SWAP") else [2, 3]): # W alone gets it off the ground
+		P.set_gyro(g); n.global_position = at; n.rotation = Vector3(0, -PI / 2, 0); n.velocity = Vector3.ZERO; n.speed = 0; n.throttle = 0; n.air = {}; n.on_ground = true; v.hp = n.spec.hp; await fly(1.5)
+		n.air.rolling = false; n.global_position = at; Input.action_press("fwd"); var top := 0.0
 		for i in 1500: await physics_frame; top = maxf(top, n.global_position.y - at.y); if top > 60: break
-		Input.action_release("fwd"); check(top > 60 and v.hp >= n.spec.hp * 0.99, "%s: takes off with W alone, %d m up, wheels %s" % [P.GYROS[g], top, "down" if n.air.get("gear", true) else "up"])
+		Input.action_release("fwd"); check(top > 60 and v.hp >= n.spec.hp * 0.99, "%s: takes off with W alone, %d m up, wheels %s" % [P.GYROS[g], top, "down" if n.air.get("gear", true) else "up"]); print("   speed %.0f throttle %.2f fuel %.2f on ground %s seat %s hp %.0f at %s" % [n.speed, n.throttle, v.get("fuel", 1.0), n.on_ground, P.veh == n, v.hp, n.global_position - at])
 	for g in 5:
 		P.set_gyro(g)
 		if g >= 2:

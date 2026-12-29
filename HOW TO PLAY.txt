@@ -106,12 +106,25 @@ BRAMBLESTAR'S GARAGE
   vans, lorries, a 16-seat bus and a fire engine. Off-roaders and the dirt bike are quicker on grass and sand.
   Phone > Map or My cars: "Nearest helicopter" and "Nearest jet or plane" guide you to one.
 
-FLYING A PLANE (simple flying, on from the start)
+THE JET'S GYRO (press N while flying, or Phone > Settings > Planes)
+  The gyro is what keeps a plane level for you. There are five stages:
+    Full     Fly to the gold ring with the mouse. It stays level and looks after its own speed. The calmest.
+    Strong   The same, but quicker and steeper.
+    Medium   The mouse moves the plane's own flaps. Let go and it comes back to level.
+    Light    The mouse moves the flaps and the plane stays the way you leave it. This is on from the start.
+    Off      Nothing helps you. You do your own take-off, wheels, flaps and landing, and it can stall.
+  With the mouse on the flaps, up always means towards the top of the plane. So roll on to your side and pull up, and you turn hard sideways.
+  On every stage but Off you can still take off by just holding W, and the plane lands itself if you leave the mouse alone when the tower clears you.
+
+THE CHECKPOINT (on the title screen)
+  A small test scene with a guard post, a soldier, an off-roader and a scoped rifle. Walk about, look through the scope and
+  knock down the steel plates along the road. G changes its graphics. Esc goes back. It has nothing to do with your world.
+
+FLYING A PLANE WITH THE GYRO ON FULL OR STRONG
   Point the mouse where you want to fly (the gold ring) and the plane goes there. Small, slow moves work best.
   Shift makes it fly straight and level. Press it whenever you get muddled.
   Hold W to go faster or S to slow down. Let go and it keeps that speed by itself.
   The arrow keys steer too, if you would rather not use the mouse.
-  Phone > Settings > Planes has two harder ways to fly: Quick turns faster with the mouse, and Real is all up to you.
   W goes faster   S slows down   A D roll (steer on the ground)   C cockpit or outside view   L (or click the mouse wheel) to look around, and again to face forward   Y talk to the tower
   1. Sit in a plane by the hangars and press Y. Hold W to roll along the yellow line, steer with A D, let go of W to stop.
   2. At the hold line stop and press Y. Turn on to the runway and hold W. It lifts off by itself.
@@ -241,7 +254,7 @@ SHOOTING FROM A PLANE (with "Easy flying" on)
   Small mouse moves nudge the nose. Big ones make a hard turn.
   Hold right click to zoom in. The nose then goes right onto the marker, so your guns hit what you point at.
 
-REALISTIC FLYING (turn off "Easy flying" in Settings)
+FLYING BY HAND (gyro on Medium, Light or Off; the take-off and landing steps are for Off)
   W S power (it stays where you leave it)   Mouse forward or Up arrow raises the nose, back lowers it
   A D or mouse sideways roll   A D steer on the ground   Left Right arrows work the tail in the air
   Space brakes   G landing gear   F flaps (up, half, full)   Y talk to the tower   C change view

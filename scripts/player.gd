@@ -87,6 +87,7 @@ static var easy := false     # the aircraft flies to where the mouse points
 static var gyro := 3
 const GYRO_SAYS := ["It flies to the gold ring and keeps itself level and safe.", "It flies to the gold ring, quicker and steeper.", "The mouse moves the flaps. Let go and it comes back to level.", "The mouse moves the flaps. It stays the way you leave it.", "Nothing helps you. Trim, stalls and all."]
 var was_helped := false
+var frame: Node3D            # stretches the gun and arms towards the edges, as if they were seen through a longer lens than the world is
 var climb_out := false # just off the runway, and the pilot has not touched the stick yet
 const GYROS := ["Full", "Strong", "Medium", "Light", "Off"]
 static func set_gyro(n: int) -> void: gyro = clampi(n, 0, 4); easy = gyro < 2; simple = gyro == 0
@@ -113,8 +114,9 @@ func _ready() -> void:
 	cam.position.y = 1.62
 	add_child(cam)
 	cam.make_current()
+	frame = Node3D.new(); cam.add_child(frame)
 	view = Node3D.new()
-	cam.add_child(view)
+	frame.add_child(view)
 	gun = MeshInstance3D.new()
 	gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.add_child(gun)
@@ -411,8 +413,8 @@ func _weapon(dt: float, blocked: bool) -> void:
 	var want := 1.0 if Input.is_action_pressed("aim") and can and w.slot != 2 and reload <= 0 else 0.0
 	aim = move_toward(aim, want, dt * 6)
 	cam.fov = lerpf(75.0, w.zoom, aim); Look.zoomed(cam.fov, main.scenery)
-	swing = maxf(0, swing - dt * 2.6)
-	var hip: Vector3 = Gunsmith.HIP[weapon]
+	swing = maxf(0, swing - dt * 2.6); var lens := lerpf(1.30, 1.0, aim); frame.scale = Vector3(lens, lens, 1.0)
+	var hip: Vector3 = Gunsmith.HIP[weapon] + (Vector3(-0.008, 0.022, 0.0) if w.slot != 2 else Vector3.ZERO)
 	var ads := Vector3(0, -Gunsmith.SIGHT[weapon][0], Gunsmith.SIGHT[weapon][1])
 	view.position = hip.lerp(ads, aim) + Vector3(sin(bob) * 0.008, absf(cos(bob)) * 0.008, 0) * (1.0 - aim * 0.7)
 	view.rotation = Vector3(0.0 if w.slot != 2 else 1.1, 0, 0)
