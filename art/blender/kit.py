@@ -133,7 +133,7 @@ for s, bt, bs in ((1, 9, 10), (-1, 12, 13)):
         g.append(row)
     for i in range(12):
         for j in range(10): bm.faces.new((g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); ex = bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=.008); emit('knees', bm, 4, bs)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); ex = bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=.008); emit('knees', bm, 4, 15 if s > 0 else 16)
     strap('knees', limb(a, b, .90, .005, 'trousers'), .026, .003, 1, bt); strap('knees', limb(b, c, .13, .005, 'trousers'), .026, .003, 1, bs)
 # ---- boots: slices through the foot, sole first
 for s, bone in ((1, 11), (-1, 14)):
@@ -184,6 +184,14 @@ for e, f in ((-.030, 1.22), (-.008, 1.05), (.014, .98), (.026, .99), (.027, 1.05
 for a, b in zip(g, g[1:]):
     for j in range(32): bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); emit('collar', bm, 0, 1)
+bm = bmesh.new(); g = [] # the neck of the T-shirt, which also hides the raw edge of the jacket
+for u in np.linspace(0, math.tau, 9)[:-1]:
+    row = []
+    for j in range(40): a = math.tau * j / 40; fr = math.cos(a); rad = .0745 + .0085 * math.cos(u) + .014 * max(0, fr) + .006 * abs(math.sin(a)); row.append(bm.verts.new((math.sin(a) * rad, cy + .004 - fr * rad * 1.02, 1.492 - .030 * fr + .017 * math.sin(u) - .010 * math.cos(u))))
+    g.append(row)
+for i in range(8):
+    for j in range(40): a, b = g[i], g[(i + 1) % 8]; bm.faces.new((a[j], a[(j + 1) % 40], b[(j + 1) % 40], b[j]))
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); emit('collar', bm, 9, 1)
 # ---- scarf: a wrapped, creased cloth
 bm = bmesh.new(); g = []; M = 56
 for i in range(15):
@@ -259,8 +267,8 @@ def soft(v, t, ang=.75): # split where the surface folds sharply, so edges stay 
     return np.array(nv), np.array(nn), np.array(nt)
 def seg(p, a, b): a, b = np.array(a), np.array(b); d = b - a; t = np.clip(((p - a) @ d) / (d @ d), 0, 1); return np.linalg.norm(p - a - t[:, None] * d, axis=1), t
 def smooth(a, b, x): q = np.clip((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q)
-def weights(p, legs): # 0 hips 1 chest 2 head, 3-5 his left arm, 6-8 right, 9-11 left leg, 12-14 right
-    n = len(p); w = np.zeros((n, 15)); q = p * [0, 1, 1] + np.abs(p) * [1, 0, 0]; z = p[:, 2]; left = p[:, 0] > 0
+def weights(p, legs): # 0 hips 1 chest 2 head, 3-5 his left arm, 6-8 right, 9-11 left leg, 12-14 right, 15 and 16 the knees, which turn half as far as the shins
+    n = len(p); w = np.zeros((n, 17)); q = p * [0, 1, 1] + np.abs(p) * [1, 0, 0]; z = p[:, 2]; left = p[:, 0] > 0
     if legs:
         a, b, c = J['hip'], J['kn'], J['an']; leg = smooth(a[2] + .035, a[2] - .115, z + .10 * (smooth(.075, .0, q[:, 0]))); shin = smooth(b[2] + .055, b[2] - .055, z); foot = smooth(c[2] + .07, c[2] + .03, z) * 0
         for s, m in ((9, left), (12, ~left)): w[m, s] = (leg * (1 - shin))[m]; w[m, s + 1] = (leg * shin)[m]
@@ -268,6 +276,11 @@ def weights(p, legs): # 0 hips 1 chest 2 head, 3-5 his left arm, 6-8 right, 9-11
     ax = np.array([.10 * K, 0, 1.385 * K]); d = np.array([.43, 0, -.90]); al = (q - J['sh']) @ (d / np.linalg.norm(d)); side = q[:, 0] - (.155 * K + .10 * np.clip(1.30 * K - z, 0, .2)); arm = smooth(-.045, .050, side + .25 * np.clip(al, -.1, .1)); du, tu = seg(q, J['sh'], J['el']); arm *= smooth(.14, .10, np.minimum(du, seg(q, J['el'], J['wr'])[0])); e = J['el']; f = J['wr'] - J['sh']; f = f / np.linalg.norm(f); fore = smooth(-.055, .055, (q - e) @ f)
     for s, m in ((3, left), (6, ~left)): w[m, s] = (arm * (1 - fore))[m]; w[m, s + 1] = (arm * fore)[m]
     ch = smooth(.98, 1.16, z); thigh = .35 * smooth(.97, .86, z) * smooth(.02, .10, q[:, 0]); w[:, 1] = (1 - arm) * ch; w[:, 0] = (1 - arm) * (1 - ch) * (1 - thigh); w[left, 9] = ((1 - arm) * (1 - ch) * thigh)[left]; w[~left, 12] = ((1 - arm) * (1 - ch) * thigh)[~left]; return w
+def ease(v, t, w): # spreads the pull of a raised arm over the whole side of the jacket, so that the armpit does not stretch
+    d = np.linalg.norm(np.stack([np.abs(v[:, 0]), v[:, 1], v[:, 2]], 1) - np.array([.165, 0, 1.36]), axis=1)
+    m = smooth(.30, .14, d)[:, None]; e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); c = np.zeros(len(v)); np.add.at(c, e[:, 0], 1); np.add.at(c, e[:, 1], 1)
+    for _ in range(45): s = np.zeros_like(w); np.add.at(s, e[:, 0], w[e[:, 1]]); np.add.at(s, e[:, 1], w[e[:, 0]]); w = w + (s / np.maximum(c, 1)[:, None] - w) * m * .8
+    return w
 res = {}
 def put(name, v, n, t, mat, w, shade=None):
     o = np.argsort(-w, axis=1)[:, :4]; ww = np.take_along_axis(w, o, 1); ww /= ww.sum(1)[:, None]; c = np.stack([np.full(len(v), mat / 20), np.ones(len(v)) if shade is None else shade, np.zeros(len(v))], 1)
@@ -279,14 +292,14 @@ for far in (False, True):
         for i, p in enumerate(c['v']): kd.insert(p, i)
         kd.balance(); nn = np.array([hn[kd.find(p)[1]] for p in v]); lap = np.zeros(len(hn)); cnt = np.zeros(len(hn))
         for a, b in ((0, 1), (1, 2), (2, 0)): i, j = c['t'][:, a], c['t'][:, b]; dd = ((c['v'][j] - c['v'][i]) * hn[i]).sum(1) / np.maximum(np.linalg.norm(c['v'][j] - c['v'][i], axis=1), 1e-6); np.add.at(lap, i, dd); np.add.at(cnt, i, 1)
-        cav = np.clip(1 - (lap / np.maximum(cnt, 1)) * 2.2, .35, 1.15); put('wear' + tag, v, nn, t, 0 if n == 'jacket' else 7, weights(v, n == 'trousers'), np.array([cav[kd.find(p)[1]] for p in v]))
+        cav = np.clip(1 - (lap / np.maximum(cnt, 1)) * 2.2, .35, 1.15); put('wear' + tag, v, nn, t, 0 if n == 'jacket' else 7, ease(v, t, weights(v, False)) if n == 'jacket' and not far else weights(v, n == 'trousers'), np.array([cav[kd.find(p)[1]] for p in v]))
     for piece, l in parts.items():
         for v, t, mat, bone in l:
             if far and len(t) > 40: v, t = thin(v, t, .16)
             if len(t) == 0: continue
             v2, n2, t2 = soft(v, t, .95)
             if bone is None: w = weights(v2, mat == 7)
-            else: w = np.zeros((len(v2), 15)); w[:, bone] = 1
+            else: w = np.zeros((len(v2), 17)); w[:, bone] = 1
             put(piece + tag, v2, n2, t2, mat, w)
 save = {}
 for n, e in res.items():

@@ -130,6 +130,7 @@ func _real(hip: Node3D, lk: Dictionary, f: int, rank: int, civ: int, h: int) -> 
 	if not up.is_empty(): top.add_child(Soldier.on_head(suit, up, [Soldier.material(suit, false, CAMO[f], TINT[f], kit, skin, hair), Soldier.material(suit, true, CAMO[f], TINT[f], kit, skin, hair)]))
 	if hat in ["beret", "cap"]: face.add_child(Face.hat(hat, Color("141a26") if civ == 2 else (D.FACTIONS[f].col.darkened(0.62) if hat == "beret" else D.FACTIONS[f].camo.darkened(0.15)), D.FACTIONS[f].col))
 
+const AIMED := Vector3(-0.045, 0.580, -0.385)   # the middle of a rifle held up to the eye, from the bottom of the chest
 const PISTOLS := ["M9", "Glock 17", "Desert Eagle"]
 const TINT := [Color.WHITE, Color.WHITE, Color(1.18, 1.08, .86), Color(.80, .98, .98), Color.WHITE] # Wind and River have the same pattern in different greens
 const TOPS := ["6b2f2c", "2f4a63", "5a6048", "8a7a5c", "3a3d42", "a39a88", "4d3a52", "7d5530", "2f5a50", "9aa3a8"]
@@ -139,6 +140,7 @@ const PARENT := [-1, 0, 1, 1, 3, 4, 1, 6, 7, 0, 9, 10, 0, 12, 13]
 func _copy() -> void:
 	var g := []; g.resize(15)
 	for i in 15: g[i] = parts[JOINTS[i]].transform if i == 0 else g[PARENT[i]] * parts[JOINTS[i]].transform; if i != 5 and i != 8: real.set_bone_pose(i, g[i])
+	for i in 2: var th: Transform3D = g[9 + i * 3]; var sh: Transform3D = g[10 + i * 3]; real.set_bone_pose(19 + i, Transform3D(Basis(th.basis.get_rotation_quaternion().slerp(sh.basis.get_rotation_quaternion(), 0.5)), sh.origin))
 	for i in 2: # the sleeve keeps to the forearm; the cuff and the hand are Hands' business
 		var h: Transform3D = g[5 + i * 3]; var fo: Transform3D = g[4 + i * 3]
 		real.set_bone_pose(5 + i * 3, Transform3D(fo.basis * (fit.rel["lr"[i]] as Basis), h.origin)); real.set_bone_pose(17 + i, h); real.set_bone_pose(15 + i, Transform3D(Hands.cuff(h.basis, fo.basis.y), h.origin))
@@ -247,7 +249,7 @@ func pose(dt: float, moved: float) -> void:
 	var armed := parts.has("gun")
 	var breath := sin(t * 1.7) * 0.006
 	# wanted pose: hip height, lean, chest twist, head pitch and turn, hands, legs, gun place and turn
-	var w := {"y": HIP, "roll": 0.0, "lean": 0.0, "tw": 0.0, "hp": 0.0, "hy": sin(t * 0.37) * sin(t * 0.21) * 0.5, "L": Vector3(-0.245, -0.075, -0.05), "R": Vector3(0.245, -0.075, -0.05),
+	var w := {"y": HIP, "ht": 0.0, "roll": 0.0, "lean": 0.0, "tw": 0.0, "hp": 0.0, "hy": sin(t * 0.37) * sin(t * 0.21) * 0.5, "L": Vector3(-0.245, -0.075, -0.05), "R": Vector3(0.245, -0.075, -0.05),
 		"tl": 0.03, "tr": -0.03, "kl": -0.05, "kr": -0.05, "g": Vector3(0.07, 0.19, -0.25), "gr": Vector3(-0.42, 0.62, 0.1)}
 	match anim:
 		WALK, RUN, AIM, CROUCH:
@@ -263,7 +265,7 @@ func pose(dt: float, moved: float) -> void:
 	match anim:
 		IDLE: w.y = HIP - 0.008 + breath; w.roll = sin(t * 0.3) * 0.02; w.tl = 0.05; w.tr = -0.05; w.kl = -0.1
 		AIM:
-			w.g = Vector3(0.1, 0.475, -0.33); w.gr = Vector3.ZERO; w.lean = -0.1; w.hp = 0.06; w.hy = 0.0; w.tw = -0.1
+			w.lean = -0.1; w.tw = -0.38; w.gr = Vector3(0.1, 0.38, 0); w.g = AIMED - Vector3(0, float(Hands.SIGHT.get(gun_of(id, fac), 0.105)) - 0.105, 0) + (Vector3(0.028, 0, -0.02) if gun_of(id, fac) == "MP5" else Vector3.ZERO); w.hp = -0.10; w.hy = 0.0; w.ht = -0.30 # left shoulder forward, cheek on the stock
 			if go < 0.3: w.tl = 0.34; w.kl = -0.28; w.tr = -0.24; w.kr = -0.12; w.y = HIP - 0.045
 		CROUCH:
 			w.lean = -0.28; w.hp = 0.2
@@ -295,7 +297,7 @@ func pose(dt: float, moved: float) -> void:
 	if armed and not anim in [DOWN, SLEEP, DRIVE, SWIM, CHUTE, DANCE, CHEER]: # hands go where the gun is held
 		var gb := Basis.from_euler(w.gr)
 		if not anim in [TALK, SALUTE]: w.R = w.g + gb * (Vector3.ZERO if gun == "Sword" else Hands.GRIP + RealGuns.RIGHT.get(gun, Vector3.ZERO)); hold.y = 1.0
-		if gun != "Sword" and (anim != TALK or sin(t * 1.1) < 0.0): w.L = w.g + gb * (RealGuns.rest(gun) + Hands.UNDER if gun in RealGuns.FILE and not gun in PISTOLS else Hands.GRIP + RealGuns.RIGHT.get(gun, Vector3.ZERO)); hold.x = 1.0
+		if gun != "Sword" and (anim != TALK or sin(t * 1.1) < 0.0): w.L = w.g + gb * (RealGuns.rest(gun) + Hands.REACH.get(gun, Vector3.ZERO) + Hands.UNDER if gun in RealGuns.FILE and not gun in PISTOLS else Hands.GRIP + RealGuns.RIGHT.get(gun, Vector3.ZERO)); hold.x = 1.0
 	var rim := {}
 	if anim == DRIVE and is_instance_valid(ride) and ride.parts.has("sw"): # ten and two on the real steering wheel
 		var sw: Node3D = ride.parts.sw; var R: float = sw.mesh.get_aabb().size.x * 0.5 - 0.015; var tilt := Basis(Vector3.RIGHT, -0.4); var turn := clampf(ride.steer * 1.6, -0.75, 0.75)
@@ -315,7 +317,8 @@ func pose(dt: float, moved: float) -> void:
 	hip.position.y = ph.y
 	hip.basis = Basis(Vector3.RIGHT, -PI / 2 * ph.lay) * Basis(Vector3.UP, PI * (ph.lay if anim == SLEEP else 0.0)) * Basis(Vector3.BACK, ph.roll)
 	parts.body.basis = Basis.from_euler(Vector3(ph.lean, ph.tw, -ph.roll * 1.6))
-	parts.head.basis = Basis.from_euler(Vector3(ph.hp - ph.lean * 0.6, ph.hy * (1.0 - absf(notice)) + notice - ph.tw, 0))
+	parts.head.basis = Basis.from_euler(Vector3(ph.hp - ph.lean * 0.6, ph.hy * (1.0 - absf(notice)) + notice - ph.tw, ph.ht))
+	if armed: parts.head.position = Vector3(0, 0.55 * fit.k, 0) + Vector3(0.10, 0.09, 0.10) * -absf(ph.ht) * Vector3(-1, 1, 1) # the neck reaches for the stock
 	parts.ll.rotation.x = ph.tl; parts.lr.rotation.x = ph.tr; parts.sl.rotation.x = ph.kl; parts.sr.rotation.x = ph.kr
 	if armed:
 		parts.gun.position = ph.g; parts.gun.basis = Basis.from_euler(ph.gr); parts.gun.visible = not anim in [DRIVE, SLEEP, CHUTE, DANCE, CHEER]
@@ -330,7 +333,11 @@ func pose(dt: float, moved: float) -> void:
 			elif gun in PISTOLS: sh = "hold"; b = Hands.on_grip(gun_b, -1.0)
 			else: sh = "hold"; b = Hands.under(gun_b)
 			var arm: Node3D = parts["a" + h]; var fore: Vector3 = -(arm.basis * parts["f" + h].basis).y if shaped.has("done") else (to - arm.position).normalized()
-			b = Hands.follow(b, fore); _reach(h, to - b * (Hands.MIDDLE[sh] * Vector3(sg, 1, 1)) * size * held, out)
+			if anim == DRIVE or gun == "Sword": b = Hands.follow(b, fore)
+			else: # the hand stays put on the gun and the elbow goes where the wrist can be straight
+				b = Hands.follow(b, fore, 0.45, 0.25) if h == "r" or gun in PISTOLS else Hands.follow(b, fore, 0.45, 0.4)
+				var el: Vector3 = to - b * (Hands.MIDDLE[sh] * Vector3(sg, 1, 1)) * size + b.y * Soldier.FORE * fit.k - arm.position; out = out.normalized() * 0.35 + el.normalized() * 0.65; out.y = minf(out.y, -0.55 if h == "r" else -0.15)
+			_reach(h, to - b * (Hands.MIDDLE[sh] * Vector3(sg, 1, 1)) * size * held, out)
 		else:
 			_reach(h, to, out); var y: Vector3 = (parts["a" + h].basis * parts["f" + h].basis).y; var palm := Vector3(-sg, 0, 0.35); var flex := -0.10
 			match anim:

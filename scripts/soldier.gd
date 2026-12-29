@@ -45,6 +45,8 @@ static func skin(who: String, build := "average", tall := 1.0) -> Dictionary:
 	for i in 15:
 		var w: float = g[part[i]] if part[i] >= 0 else 1.0
 		sk.add_bind(i, Transform3D(Basis.from_scale(Vector3(w, 1, w) * tall), Vector3.ZERO) * m[i])
+	if a.has("own"):
+		for i in 2: sk.add_bind(19 + i, Transform3D(Basis.from_scale(Vector3(g[3], 1, g[3]) * tall), Vector3.ZERO) * m[LSHIN + i * 3]) # the knees
 	for s in ["lat", "rat"]: rel[s] *= tall
 	skins[key] = {"skin": sk, "rel": rel, "k": k * tall, "hips": g[0], "chest": g[1]}
 	return skins[key]
@@ -72,7 +74,9 @@ static func mesh(who: String, far: bool, wear: Array) -> ArrayMesh:
 		c.append_array(a[Mesh.ARRAY_COLOR] if AT[who].has("own") else cc)
 		var av: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ab: PackedInt32Array = a[Mesh.ARRAY_BONES]; var aw: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS] # where each bit of cloth is along and around its own limb, for the pattern
 		for q in av.size():
-			var wh := Vector3.ZERO; for e in range(q * 4, q * 4 + 4): if aw[e] > 0.01: wh += (binds.get_bind_pose(ab[e]) * av[q] + stand[ab[e]]) * aw[e]
+			var wh: Vector3 = av[q] if AT[who].has("own") else Vector3.ZERO # our own is made standing with the arms down already
+			if not AT[who].has("own"):
+				for e in range(q * 4, q * 4 + 4): if aw[e] > 0.01: wh += (binds.get_bind_pose(ab[e]) * av[q] + stand[ab[e]]) * aw[e]
 			cl.append_array([wh.x, wh.y + (1.8 if head else 0.0), wh.z, 0.0])
 		v.append_array(a[Mesh.ARRAY_VERTEX]); n.append_array(a[Mesh.ARRAY_NORMAL]); t.append_array(a[Mesh.ARRAY_TANGENT]); u.append_array(a[Mesh.ARRAY_TEX_UV]); b.append_array(a[Mesh.ARRAY_BONES]); w.append_array(a[Mesh.ARRAY_WEIGHTS])
 		for q in a[Mesh.ARRAY_INDEX]: ix.append(q + at)
@@ -94,7 +98,7 @@ static func material(who: String, far: bool, camo: String, cloth: Color, kit: Co
 
 ## A skeleton wearing the pieces: detailed close by, simple further away and for shadows.
 static func body(who: String, build: String, tall: float, wear: Array, camo: String, cloth := Color.WHITE, kit := Color.WHITE, sk := Color("c08a68"), hair := Color("2b1d14"), legs := Color.TRANSPARENT) -> Skeleton3D:
-	var s := Skeleton3D.new(); for i in 15: s.add_bone("b%d" % i)
+	var s := Skeleton3D.new(); for i in 21: s.add_bone("b%d" % i) # 15 to 18 are the cuffs and hands (hands.gd), 19 and 20 the knees, for knee pads
 	for i in 3:
 		var mi := MeshInstance3D.new(); mi.mesh = mesh(who, i > 0, wear); mi.skin = skin(who, build, tall).skin; mi.material_override = material(who, i > 0, camo, cloth, kit, sk, hair, legs)
 		mi.custom_aabb = AABB(Vector3(-1.1, -.3, -1.1), Vector3(2.2, 2.6, 2.2)); s.add_child(mi); mi.skeleton = NodePath("..")

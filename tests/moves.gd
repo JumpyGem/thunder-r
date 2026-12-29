@@ -12,6 +12,7 @@ func _init() -> void:
 	var cam := Camera3D.new(); M.add_child(cam); cam.near = 0.05
 	var looks := [{"body": "man", "style": "fade", "hat": "none", "gear": [], "skin": "a9714b", "wear": "civ"}, {"body": "woman", "style": "ponytail", "hat": "none", "gear": [], "skin": "e0b08c", "wear": "civ"}, {"body": "man", "style": "short", "hat": "none", "gear": ["vest", "belt", "gloves"], "build": "athletic", "skin": "d9a684"}, {"body": "woman", "style": "longcurly", "hat": "none", "gear": ["belt"], "build": "slim", "skin": "7a4b32"}, {"body": "man", "style": "crop", "gear": ["helmet", "vest", "belt", "gloves", "boots"], "skin": "c08a68"}, {"body": "man", "style": "short", "beard": "full", "hat": "none", "gear": [], "build": "heavy", "skin": "e3b593", "wear": "civ"}]
 	for row in want:
+		if row.begins_with("hold"): continue
 		var AB := {"body": "man", "build": "average", "tall": 1.0, "style": "crop", "skin": "c98f6b", "hat": "helmet", "gear": ["vest", "belt", "knees", "gloves", "scarf", "headset", "holster", "goggles"], "face": []} # A wears the pack's kit, B the kit made for this game
 		var ps := []; var n := 6 if not row in ["face", "kit", "pair", "close", "kneel"] else (4 if not row in ["pair", "close", "kneel"] else 2)
 		for i in n:
@@ -33,4 +34,23 @@ func _init() -> void:
 		cam.global_position = mid + fw * d + Vector3(0, 1.62 if row in ["face", "close"] else 1.35, 0); cam.look_at(mid + Vector3(0, {"face": 1.58, "close": 1.36, "kneel": 0.7, "pair": 0.98}.get(row, 0.92), 0))
 		for i in 60: await process_frame; cam.make_current()
 		root.get_texture().get_image().save_jpg("%s/mv_%s.jpg" % [out, row], 0.94); print("shot ", row); for p in ps: p.queue_free()
+	for row in want: # hold:<who>:<gun>:<pose> - the hands of one soldier close up, from his left, the front, his right and above
+		if not row.begins_with("hold"): continue
+		var q: PackedStringArray = row.split(":"); var p = PP.new(); M.add_child(p); var fac := 0; var id := ""
+		for f in PP.GUNS.size(): for k in 400: if id == "" and PP.gun_of("h%d" % k, f) == q[2]: id = "h%d" % k; fac = f
+		p.setup(id, fac, 0, 0, "", {"body": q[1], "build": "average", "tall": 1.0, "style": "crop", "skin": "c98f6b", "hat": "helmet" if q.size() > 4 else "none", "gear": ["vest", "belt", "gloves"] + (["knees", "headset", "goggles", "holster"] if q.size() > 4 else []), "face": [], "make": "own"})
+		var g := at; g.y = W.height(Vector2(at.x, at.z)); p.place(g, atan2(-fw.x, -fw.z)); p.set_process(false); p.anim = PP.get(q[3]) if q[3] != "STAND" else 0
+		for f in 150: p.pose(1 / 60.0, 0.0)
+		for h in ["l", "r"]: # how bent each wrist is, how straight the arm, and how far the sight is from the eye
+			var ar: Node3D = p.parts["a" + h]; var fo: Node3D = p.parts["f" + h]; var ha: Node3D = p.parts["h" + h]
+			print("  %s wrist %d deg, elbow %d deg, elbow at %s" % [h, rad_to_deg(ha.global_basis.y.angle_to(fo.global_basis.y)), rad_to_deg(ar.global_basis.y.angle_to(fo.global_basis.y)), (p.global_transform.affine_inverse() * fo.global_position).snappedf(0.01)])
+		print("  gun ", (p.global_transform.affine_inverse() * p.parts.gun.global_position).snappedf(0.01), " points ", (p.global_basis.inverse() * -p.parts.gun.global_basis.z).snappedf(0.01), " eye from gun ", (p.parts.gun.global_transform.affine_inverse() * (p.parts.head.global_transform * Vector3(0.032, 0.165, -0.10))).snappedf(0.01))
+		var c: Vector3 = p.parts.gun.global_position; var k := 0; cam.fov = 26.0
+		for v in [side * -1.35 + fw * 0.35 + Vector3(0, .12, 0), fw * 1.35 + side * -0.4 + Vector3(0, .15, 0), side * 1.35 + fw * 0.45 + Vector3(0, .1, 0), fw * 0.7 + side * -0.35 + Vector3(0, 1.15, 0)]:
+			cam.global_position = c + v * 1.25; cam.look_at(c + Vector3(0, .03, 0)); cam.make_current(); for i in 14: await process_frame
+			root.get_texture().get_image().get_region(Rect2i(410, 0, 1100, 900)).save_jpg("%s/h_%s_%s_%s_%d.jpg" % [out, q[1], q[2], q[3], k], 0.9); k += 1
+		for v in ([side * -0.9 + fw * 1.6 + Vector3(0, .35, 0), side * 1.0 + fw * 1.5 + Vector3(0, .3, 0)] if q.size() > 4 else []): # the whole soldier
+			cam.fov = 34.0; var m2: Vector3 = p.global_position + Vector3(0, 0.95 if q[3] != "CROUCH" else 0.72, 0); cam.global_position = m2 + v.normalized() * 3.5; cam.look_at(m2); cam.make_current(); for i in 14: await process_frame
+			root.get_texture().get_image().get_region(Rect2i(500, 0, 920, 900)).save_jpg("%s/w_%s_%s_%d.jpg" % [out, q[2], q[3], k], 0.93); k += 1
+		print("shot ", row, " id ", id); p.queue_free()
 	DirAccess.remove_absolute(G.save_path); quit()
