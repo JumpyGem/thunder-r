@@ -1,7 +1,7 @@
 shader_type spatial;
 // Everything solid on an aircraft. Vertex colour red says what a piece is made of (the list is IDS in art/blender/forge.py), green is how much sky it sees.
 uniform float tone = 0.62; uniform vec3 paint : source_color = vec3(0.3); uniform vec3 paint2 : source_color = vec3(0.2); uniform vec3 belly : source_color = vec3(0.5); uniform float split = 1.55; // height where the pale underside starts
-uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic; uniform float camo = 1.0; uniform float grime = 0.5; uniform float hot = 5.0; uniform float shine = 0.0; instance uniform float muck = 0.0;
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic; uniform float camo = 1.0; uniform float grime = 0.5; uniform float hot = 5.0; uniform float shine = 0.0; instance uniform float muck : instance_index(1) = 0.0;
 varying vec3 op; varying vec3 on; varying flat int id; varying float ao;
 void vertex() { op = VERTEX; on = NORMAL; id = int(COLOR.r * 25.5 + 0.5); ao = mix(id == 0 ? 0.5 : 0.3, 1.0, COLOR.g); }
 float tri(vec3 p, vec3 w) { return texture(noise, p.zy).r * w.x + texture(noise, p.xz).r * w.y + texture(noise, p.xy).r * w.z; }

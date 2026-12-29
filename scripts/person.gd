@@ -195,6 +195,8 @@ func _hang(v: Vector3, _d: Vector3) -> Basis:
 	x = x.normalized()
 	return Basis(x, y, x.cross(y))
 
+var idle_t := randf() * 0.1  # since the last new pose
+var walked := 0.0
 func _process(dt: float) -> void:
 	if is_instance_valid(ride) and in_vehicle != "": # sits exactly in the seat however the machine moves
 		var seat := Transform3D(Basis.IDENTITY, ride.seat_pos(ride_seat))
@@ -204,14 +206,23 @@ func _process(dt: float) -> void:
 		global_transform = ride.global_transform * seat; target_pos = global_position; was = global_position; target_yaw = ride._yaw()
 	elif global_position.distance_squared_to(target_pos) > 400: global_position = target_pos; was = target_pos
 	if in_vehicle == "": sat = null
-	global_position = global_position.lerp(target_pos, minf(1, dt * 12))
-	if not is_instance_valid(ride) or in_vehicle == "": rotation = Vector3(0, lerp_angle(rotation.y, target_yaw, minf(1, dt * 10)), 0)
+	# moving somebody moves every joint and all their gear along, so it is only done when they really move
+	if global_position.distance_squared_to(target_pos) > 0.000004: global_position = global_position.lerp(target_pos, minf(1, dt * 12))
+	if (not is_instance_valid(ride) or in_vehicle == "") and (absf(angle_difference(rotation.y, target_yaw)) > 0.002 or rotation.x != 0.0 or rotation.z != 0.0): rotation = Vector3(0, lerp_angle(rotation.y, target_yaw, minf(1, dt * 10)), 0)
 	if shout_t > 0: shout_t -= dt; shout.visible = shout_t > 0
 	if parts.is_empty(): return
 	if was == Vector3.INF: was = global_position
-	var moved := Vector2(global_position.x - was.x, global_position.z - was.z).length()
+	walked += Vector2(global_position.x - was.x, global_position.z - was.z).length()
 	was = global_position
 	var cam := get_viewport().get_camera_3d()
+	idle_t += dt
+	if cam and not parts.has("chute") and boxed == anim: # nobody notices a pose that is a moment old far away or behind your back
+		var gap := cam.global_position.distance_squared_to(global_position); var hold := 0.0
+		if gap > 25.0 and not cam.is_position_in_frustum(global_position + Vector3(0, 0.9, 0)): hold = 0.12
+		elif gap > 8100.0: hold = 0.06
+		elif gap > 1600.0: hold = 0.03
+		if idle_t < hold: return
+	dt = minf(idle_t, 0.25); idle_t = 0.0; var moved := walked; walked = 0.0
 	if cam and cam.global_position.distance_squared_to(global_position) > 32400 and not ph.is_empty() and anim != DOWN: return # too far away to see
 	if face and cam and cam.global_position.distance_squared_to(global_position) < 200: _alive(dt, cam)
 	else: notice = move_toward(notice, 0.0, dt)

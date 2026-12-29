@@ -24,12 +24,12 @@ static func path(f: String) -> String: return "res://assets/aircraft/%s.glb" % f
 
 ## Starts loading in the background. Only the engine's own loader may do this: see Realcar.
 static func prepare(m: String) -> void:
-	for f in [S[m].file, "missile"] + ([] if S[m].file in ["island_airliner", "wren_two_seater", "main_battle_tank", "light_tank"] else ["pit_" + Cockpit.kind_of(m)]): if not scenes.has(f) and ResourceLoader.load_threaded_get_status(path(f)) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(path(f))
+	for f in [S[m].file, S[m].file + "_far", "missile"] + ([] if S[m].file in ["island_airliner", "wren_two_seater", "main_battle_tank", "light_tank"] else ["pit_" + Cockpit.kind_of(m)]): if not scenes.has(f) and ResourceLoader.load_threaded_get_status(path(f)) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(path(f))
 ## Loads still running when the game closes would crash it, so they are seen through first.
 static func finish() -> void:
-	for f in S.values().map(func(e): return e.file) + ["missile", "pit_jet", "pit_attack", "pit_cabin", "pit_cargo"]:
+	for f in S.values().map(func(e): return e.file) + S.values().map(func(e): return e.file + "_far") + ["missile", "pit_jet", "pit_attack", "pit_cabin", "pit_cargo"]:
 		if ResourceLoader.load_threaded_get_status(path(f)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: ResourceLoader.load_threaded_get(path(f))
-static func is_loaded(m: String) -> bool: return [S[m].file, "missile"].all(func(f): return scenes.has(f) or ResourceLoader.load_threaded_get_status(path(f)) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
+static func is_loaded(m: String) -> bool: return [S[m].file, S[m].file + "_far", "missile"].all(func(f): return scenes.has(f) or ResourceLoader.load_threaded_get_status(path(f)) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
 
 ## Main thread only. Every mesh in a file, by name.
 static func pieces(f: String) -> Dictionary:
@@ -62,9 +62,14 @@ static func build(m: String, out: Dictionary, col: Color, c2: Color, own := fals
 	for nm in ["hull", "canopy", "mid", "gear", "glass"]: out.erase(nm)
 	if S[m].has("tank"): for nm in out.keys(): if nm in ["tracks", "turret", "barrel"] or nm.begins_with("k"): out.erase(nm)
 	var p := pieces(S[m].file); var mt := paint(m, col, c2, own)
+	var far := pieces(S[m].file + "_far")
 	for nm in p:
 		var me: ArrayMesh = p[nm][0].duplicate(); for i in me.get_surface_count(): me.surface_set_material(i, glass() if nm == "glass" else mt)
 		out[nm] = [me, p[nm][1]]
+		if not far.has(nm + "_1") or not far.has(nm + "_2"): continue
+		out[nm].append(["_1", "_2"].map(func(q):
+			var l: ArrayMesh = far[nm + q][0].duplicate(); for i in l.get_surface_count(): l.surface_set_material(i, glass() if nm == "glass" else mt)
+			return l))
 	if S[m].has("tank"): out["barrel"][1] -= out["turret"][1] # the gun hangs on the turret
 	if out.has("m0"):
 		if not mats.has("missile"): var q: ArrayMesh = pieces("missile").values()[0][0].duplicate(); q.surface_set_material(0, paint("missile", Color.WHITE, Color.WHITE, true)); mats["missile"] = q

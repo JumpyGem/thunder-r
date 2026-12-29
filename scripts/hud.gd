@@ -41,6 +41,15 @@ const APPS := ["Today", "Fun", "School", "War", "Medals", "Map", "Inventory", "M
 const HOME := {"Every day": {"Today": "Things to do", "Fun": "Races, drifting, dogfights, parties", "School": "Learn to fly, one step at a time", "War": "Outposts, attacks and repairs", "Medals": "Your rank, medals and jet paint", "Map": "Find your way", "Inventory": "Everything you carry", "My cars": "Have one brought to you", "My guns": "Paint and silencers", "Messages": "Write to someone", "Calls": "Talk from far away", "Music": "Your songs"},
 	"In charge": {"Command": "Orders, money, allies", "Missiles": "Launch control", "People": "Edit every character"}, "Help and settings": {"Controls": "What every key does", "Settings": "Mouse, driving, flying", "Sound": "Volumes", "Wiki": "Look things up", "Notes": "Write things down"}}
 
+## The same box again for the drawn overlay, which needs a dozen of them every frame. Never change one of these.
+var boxes := {}
+func _box(c: Color, r := 8) -> StyleBoxFlat:
+	var k := c.to_rgba32() * 64 + r
+	if not boxes.has(k): boxes[k] = _sb(c, r)
+	return boxes[k]
+## The game holds the mouse while you play. Picture and speed runs set THUNDER_BACKGROUND, so they leave it to whoever is using the PC.
+func _take_mouse() -> void:
+	if not OS.has_environment("THUNDER_BACKGROUND"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func _sb(c: Color, r := 8, m := 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = c
@@ -63,6 +72,7 @@ func _ready() -> void:
 	th.set_color("font_color", "Label", Color("e8e6df")); th.set_constant("separation", "VBoxContainer", 8); th.set_constant("separation", "HBoxContainer", 8)
 	root.theme = th
 	add_child(root)
+	slow = Slow.new(); slow.hud = self; slow.set_anchors_preset(Control.PRESET_FULL_RECT); slow.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(slow)
 	over = Overlay.new(); over.hud = self; over.set_anchors_preset(Control.PRESET_FULL_RECT); over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(over)
 	toasts = VBoxContainer.new()
@@ -256,7 +266,7 @@ func menu_error(t: String) -> void: menu_err.text = t; menu.visible = true
 
 func entered() -> void:
 	menu.visible = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_take_mouse()
 	map_thread = Thread.new()
 	map_thread.start(_make_map)
 	if not Prefs.mine.is_empty() and (G.me == "host" or not G.is_host): G.act("look", {"look": Prefs.mine})
@@ -287,7 +297,8 @@ func tick(dt: float) -> void:
 	hitmark -= dt; hurt = maxf(0, hurt - dt * 1.4); black = maxf(0, black - dt); ceremony_t -= dt
 	ceremony_box.visible = ceremony_t > 0
 	over.visible = main.in_world
-	over.queue_redraw()
+	over.queue_redraw(); slow.visible = over.visible; slow_t -= dt
+	if main.in_world and main.player: var now := "%s%s%s%s" % [main.player.weapon, main.player.veh != null, main.player.placed, panel.visible]; if slow_t <= 0.0 or now != slow_was: slow_t = 0.1; slow_was = now; slow.queue_redraw()
 	if refresh_t > 0 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): refresh_t = 0; _show() # never under someone's finger
 	if talking != "":
 		talk_t -= dt
@@ -323,7 +334,7 @@ func _input(e: InputEvent) -> void:
 func close() -> void:
 	panel.visible = false
 	Prefs.save(main)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_take_mouse()
 
 func open(a: String) -> void:
 	if G.s.has("arena") and not a in ["Settings", "Controls", "Sound"]: a = "Arena"
@@ -1209,6 +1220,32 @@ func shop(kind: String) -> void:
 	if m.money < p: label("You need %s more." % money(p - m.money), c, 16, Color("ff8a70"))
 
 # ------------------------------------------------------------ drawn overlay
+var mine: Array = []         # the soldiers following you, looked up a few times a second
+var mine_at := 0
+var slow: Slow
+var slow_t := 0.0
+var slow_was := ""
+## The parts that hardly change: health, money, the quick bar and the clock. Drawn ten times a second, or at once when you change weapon.
+class Slow extends Overlay:
+	func _draw() -> void:
+		var main: Node = hud.main
+		if not main.in_world or main.player == null or not main.player.placed: return
+		var m: Dictionary = G.m(); var p: Player = main.player; var f := get_theme_default_font(); var S := size
+		if m.is_empty(): return
+		# bottom left: condition
+		var y := S.y - 118
+		if not G.s.has("arena"):
+			draw_style_box(hud._box(Color(Hud.INK, 0.72), 10), Rect2(20, y - 12, 300, 114))
+			draw_string(f, Vector2(34, y + 10), "%s  %s" % [D.full_name(m), D.rank_name(m.rank)], HORIZONTAL_ALIGNMENT_LEFT, 280, 17, Hud.GOLD)
+			var bars := [["Health", m.hp, Color("d5543f")], ["Food", m.food, Color("d9a520")], ["Rest", m.rest, Color("5a9bd0")]]
+			for i in 3:
+				var yy := y + 24 + i * 22
+				draw_string(f, Vector2(34, yy + 12), bars[i][0], HORIZONTAL_ALIGNMENT_LEFT, 70, 14)
+				draw_rect(Rect2(98, yy + 2, 206, 11), Color(1, 1, 1, 0.13)); draw_rect(Rect2(98, yy + 2, 206 * clampf(bars[i][1] / 100.0, 0, 1), 11), bars[i][2])
+			draw_string_outline(f, Vector2(334, S.y - 26), hud.money(m.money), HORIZONTAL_ALIGNMENT_LEFT, 200, 20, 5, Color(0, 0, 0, 0.6)); draw_string(f, Vector2(334, S.y - 26), hud.money(m.money), HORIZONTAL_ALIGNMENT_LEFT, 200, 20)
+		if not (p.veh and p.seat == 0) and m.status == "ok" and not hud.panel.visible: _quick(p, m, f, S)
+		if not G.s.has("arena"): draw_string_outline(f, Vector2(24, 40), "Day %d   %02d:%02d" % [G.s.day, int(G.s.hour), int(fmod(G.s.hour, 1) * 60)], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color(0, 0, 0, 0.6)); draw_string(f, Vector2(24, 40), "Day %d   %02d:%02d" % [G.s.day, int(G.s.hour), int(fmod(G.s.hour, 1) * 60)], HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
+
 class Overlay extends Control:
 	var hud: Hud
 	func _draw() -> void:
@@ -1253,18 +1290,7 @@ class Overlay extends Control:
 			else: draw_circle(C, 1.8, Color("ff4a30"))
 		if hud.hitmark > 0:
 			for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: draw_line(C + d * 6, C + d * 13, Color.WHITE, 2)
-		# bottom left: condition
 		var y := S.y - 118
-		if not G.s.has("arena"):
-			draw_style_box(hud._sb(Color(Hud.INK, 0.72), 10), Rect2(20, y - 12, 300, 114))
-			draw_string(f, Vector2(34, y + 10), "%s  %s" % [D.full_name(m), D.rank_name(m.rank)], HORIZONTAL_ALIGNMENT_LEFT, 280, 17, Hud.GOLD)
-			var bars := [["Health", m.hp, Color("d5543f")], ["Food", m.food, Color("d9a520")], ["Rest", m.rest, Color("5a9bd0")]]
-			for i in 3:
-				var yy := y + 24 + i * 22
-				draw_string(f, Vector2(34, yy + 12), bars[i][0], HORIZONTAL_ALIGNMENT_LEFT, 70, 14)
-				draw_rect(Rect2(98, yy + 2, 206, 11), Color(1, 1, 1, 0.13)); draw_rect(Rect2(98, yy + 2, 206 * clampf(bars[i][1] / 100.0, 0, 1), 11), bars[i][2])
-			draw_string_outline(f, Vector2(334, S.y - 26), hud.money(m.money), HORIZONTAL_ALIGNMENT_LEFT, 200, 20, 5, Color(0, 0, 0, 0.6)); draw_string(f, Vector2(334, S.y - 26), hud.money(m.money), HORIZONTAL_ALIGNMENT_LEFT, 200, 20)
-		if not (p.veh and p.seat == 0) and m.status == "ok" and not hud.panel.visible: _quick(p, m, f, S)
 		# bottom right: weapon or vehicle
 		if p.veh and p.seat == 0 and p.ride_t < 14.0:
 			var tip: String = {"car": "W go   S brake   A D steer   Space + A D drift   Space + W burnout   C change view", "bike": "W go   S brake   A D steer   C change view", "tank": "W S drive   A D turn   Mouse aim   Click fire   1 2 change weapon   C change view",
@@ -1274,10 +1300,10 @@ class Overlay extends Control:
 			if Pad.on: tip = Pad.TIPS[p.veh.kind]
 			if G.s.has("arena"): tip = tip.replace("   Y tower", "").replace("   Y  tower", "")
 			var tw := f.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			draw_style_box(hud._sb(Color(Hud.INK, 0.8), 10), Rect2(S.x / 2 - tw / 2 - 18, S.y - 190, tw + 36, 38)); draw_string(f, Vector2(S.x / 2 - tw / 2, S.y - 165), tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
+			draw_style_box(hud._box(Color(Hud.INK, 0.8), 10), Rect2(S.x / 2 - tw / 2 - 18, S.y - 190, tw + 36, 38)); draw_string(f, Vector2(S.x / 2 - tw / 2, S.y - 165), tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
 		if p.veh:
 			var v: Dictionary = G.s.vehicles.get(p.veh.vid, {"fuel": 1, "hp": 1, "model": ""})
-			draw_style_box(hud._sb(Color(Hud.INK, 0.72), 10), Rect2(S.x - 300, y - 12, 280, 114))
+			draw_style_box(hud._box(Color(Hud.INK, 0.72), 10), Rect2(S.x - 300, y - 12, 280, 114))
 			draw_string(f, Vector2(S.x - 284, y + 10), v.model, HORIZONTAL_ALIGNMENT_LEFT, 260, 17, Hud.GOLD)
 			draw_string(f, Vector2(S.x - 284, y + 50), ("%d knots" if p.veh.kind == "jet" else "%d mph") % int((p.veh.velocity.length() if p.veh.driven else p.veh.moving) * (2.237 if p.veh.kind != "jet" else 1.944)), HORIZONTAL_ALIGNMENT_LEFT, 260, 34)
 			if p.veh.box: # which gear, and a bar for the revs that goes red near the top
@@ -1297,7 +1323,6 @@ class Overlay extends Control:
 		if p.veh and p.seat == 0 and p.veh.kind in ["jet", "heli"] and (not main.fun.mine() or main.fun.lesson() and main.fun.ev.les in [0, 2]): _radio(main, p, f, S)
 		main.fun.draw(self, f, S)
 		# top left: time and duty
-		if not G.s.has("arena"): draw_string_outline(f, Vector2(24, 40), "Day %d   %02d:%02d" % [G.s.day, int(G.s.hour), int(fmod(G.s.hour, 1) * 60)], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color(0, 0, 0, 0.6)); draw_string(f, Vector2(24, 40), "Day %d   %02d:%02d" % [G.s.day, int(G.s.hour), int(fmod(G.s.hour, 1) * 60)], HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
 		if main.fun.mine(): pass # the event has its own list there
 		elif not m.job.is_empty():
 			var st: Dictionary = m.job.steps[m.job.step]
@@ -1305,7 +1330,7 @@ class Overlay extends Control:
 			if st.k == "guard" and p.guard_t > 0: t += "  (%d s left)" % int(st.n - p.guard_t)
 			if st.k == "range": t += "  (%d of 10)" % p.range_hits
 			var w := maxf(f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, f.get_string_size(m.job.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x)
-			draw_style_box(hud._sb(Color(Hud.INK, 0.72), 10), Rect2(16, 54, w + 28, 58)); draw_string(f, Vector2(30, 78), m.job.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Hud.GOLD); draw_string(f, Vector2(30, 101), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
+			draw_style_box(hud._box(Color(Hud.INK, 0.72), 10), Rect2(16, 54, w + 28, 58)); draw_string(f, Vector2(30, 78), m.job.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Hud.GOLD); draw_string(f, Vector2(30, 101), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
 			_marker(p, st.pos + Vector3(0, 1.2, 0), Hud.GOLD, f)
 		elif m.status == "ok" and not (p.veh and p.veh.kind == "jet"): # nothing on: say what is about to leave
 			var nx := {}
@@ -1313,16 +1338,17 @@ class Overlay extends Control:
 			var l1 := "Free time.  Press J for things to do"
 			var l2: String = "%s with %s leaves in %d:%02d" % [nx.name, D.full_name(G.s.members[nx.lead]), int(nx.left) / 60, int(nx.left) % 60] if not nx.is_empty() and G.s.members.has(nx.lead) else ""
 			var w := maxf(f.get_string_size(l1, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, f.get_string_size(l2, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
-			draw_style_box(hud._sb(Color(Hud.INK, 0.72), 10), Rect2(16, 54, w + 28, 58 if l2 != "" else 36)); draw_string(f, Vector2(30, 78), l1, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Hud.GOLD)
+			draw_style_box(hud._box(Color(Hud.INK, 0.72), 10), Rect2(16, 54, w + 28, 58 if l2 != "" else 36)); draw_string(f, Vector2(30, 78), l1, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Hud.GOLD)
 			if l2 != "": draw_string(f, Vector2(30, 101), l2, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
-		var mine = G.s.members.values().filter(func(o): return o.get("sq", "") == m.id)
+		if Time.get_ticks_msec() > hud.mine_at: hud.mine_at = Time.get_ticks_msec() + 250; hud.mine = G.s.members.values().filter(func(o): return o.get("sq", "") == m.id)
+		var mine: Array = hud.mine
 		if hud.squad:
 			var l := ["1  Call soldiers to me", "2  Follow me", "3  Hold where I'm looking", "4  Attack where I'm looking", "5  Fall back to me", "6  Send them home"]
-			draw_style_box(hud._sb(Color(Hud.INK, 0.85), 10), Rect2(C.x + 60, C.y - 110, 292, 214)); draw_string(f, Vector2(C.x + 78, C.y - 80), "Squad orders", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Hud.GOLD)
+			draw_style_box(hud._box(Color(Hud.INK, 0.85), 10), Rect2(C.x + 60, C.y - 110, 292, 214)); draw_string(f, Vector2(C.x + 78, C.y - 80), "Squad orders", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Hud.GOLD)
 			if Pad.on: for i in 6: l[i] = Pad.ORDER_NAMES[i] + l[i].substr(1)
 			for i in 6: draw_string(f, Vector2(C.x + 78, C.y - 50 + i * 26), l[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE if i == 0 or not mine.is_empty() else Color(1, 1, 1, 0.4))
 		if not mine.is_empty() and not (p.veh and p.veh.kind == "jet"):
-			draw_style_box(hud._sb(Color(Hud.INK, 0.6), 10), Rect2(16, 176, 206, 30 + mine.size() * 24)); draw_string(f, Vector2(30, 196), "Your squad  (Q)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Hud.GOLD)
+			draw_style_box(hud._box(Color(Hud.INK, 0.6), 10), Rect2(16, 176, 206, 30 + mine.size() * 24)); draw_string(f, Vector2(30, 196), "Your squad  (Q)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Hud.GOLD)
 			for i in mine.size():
 				var o: Dictionary = mine[i]
 				draw_string(f, Vector2(30, 219 + i * 24), D.full_name(o), HORIZONTAL_ALIGNMENT_LEFT, 180, 14, Color.WHITE if o.status == "ok" else Color("ff5a40"))
@@ -1352,7 +1378,7 @@ class Overlay extends Control:
 			var t := Pad.words(p.use.t, p.veh.kind if p.veh else "")
 			var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
 			var r := Rect2(C.x - w / 2 - 16, S.y * 0.68, w + 32, 40)
-			draw_style_box(hud._sb(Color(Hud.INK, 0.8), 8), r)
+			draw_style_box(hud._box(Color(Hud.INK, 0.8), 8), r)
 			if p.use.has("hold") and p.hold_t > 0: draw_rect(Rect2(r.position + Vector2(0, 36), Vector2(r.size.x * p.hold_t / p.use.hold, 4)), Hud.GOLD)
 			draw_string(f, r.position + Vector2(16, 27), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 19)
 		var talk := []
@@ -1366,7 +1392,7 @@ class Overlay extends Control:
 			var r := Rect2(Vector2(x0 + i * (z.x + 4), S.y - z.y - 16), z)
 			var it: String = b[i] if b[i] != "-" else ""
 			var held: bool = it != "" and it == p.weapon
-			draw_style_box(hud._sb(Color("39434b", 0.92 if held else 0.7), 7), r)
+			draw_style_box(hud._box(Color("39434b", 0.92 if held else 0.7), 7), r)
 			if held: draw_style_box(hud.frame(), r)
 			if it != "":
 				var n: int = m.items.get(it, 0); var a := 1.0 if D.WEAPONS.has(it) or n > 0 else 0.3
@@ -1389,7 +1415,7 @@ class Overlay extends Control:
 		var a = p.ars; var C := S / 2; var cam = p.cam; var red := Color("ff5a40")
 		var l: Array = a.guns() + (["Flares"] if a.load.has("Flares") and p.seat == 0 else [])
 		var y := S.y - 142.0 - l.size() * 24
-		draw_style_box(hud._sb(Color(Hud.INK, 0.72), 10), Rect2(S.x - 300, y - 8, 280, l.size() * 24 + 14))
+		draw_style_box(hud._box(Color(Hud.INK, 0.72), 10), Rect2(S.x - 300, y - 8, 280, l.size() * 24 + 14))
 		for i in l.size():
 			var on: bool = l[i] == a.now()
 			if on: draw_rect(Rect2(S.x - 296, y + i * 24 - 2, 272, 23), Color(Hud.GOLD, 0.22))
@@ -1518,13 +1544,13 @@ class Overlay extends Control:
 		for l in t.lines:
 			var s: String = "%s:  %s" % [l.who, l.text]
 			var sz := f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, 520, 16)
-			draw_style_box(hud._sb(Color(Hud.INK, 0.74), 8), Rect2(S.x - 564, y - 20, 544, sz.y + 16))
+			draw_style_box(hud._box(Color(Hud.INK, 0.74), 8), Rect2(S.x - 564, y - 20, 544, sz.y + 16))
 			draw_multiline_string(f, Vector2(S.x - 552, y), s, HORIZONTAL_ALIGNMENT_LEFT, 520, 16, -1, Color("cfd6d9") if l.me else Color("ffe08a"))
 			y += sz.y + 24
 		if t.hint != "" and p.ride_t > 6.0:
 			var hy := (S.y - 232 if p.veh.kind == "heli" else S.y - 160) if p.third else S.y * 0.57 # clear of the dials
 			var w := f.get_string_size(t.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			draw_style_box(hud._sb(Color(Hud.INK, 0.8), 10), Rect2(S.x / 2 - w / 2 - 18, hy, w + 36, 38)); draw_string(f, Vector2(S.x / 2 - w / 2, hy + 25), t.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Hud.GOLD)
+			draw_style_box(hud._box(Color(Hud.INK, 0.8), 10), Rect2(S.x / 2 - w / 2 - 18, hy, w + 36, 38)); draw_string(f, Vector2(S.x / 2 - w / 2, hy + 25), t.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Hud.GOLD)
 		if t.goal != Vector3.INF:
 			_marker(p, t.goal, Color("ffd23a"), f)
 			if not p.cam.is_position_behind(t.goal): _out(f, p.cam.unproject_position(t.goal).clamp(Vector2(40, 130), size - Vector2(40, 150)) + Vector2(-60, 26), t.goal_t, HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color("ffd23a"))

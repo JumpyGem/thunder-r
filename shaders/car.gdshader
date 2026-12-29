@@ -2,8 +2,8 @@ shader_type spatial;
 // Everything solid on a car, in one go. Vertex colour red says what a piece is made of (the list is IDS in art/blender/forge.py), green is how much sky it sees.
 uniform vec3 paint : source_color = vec3(0.3); uniform vec3 paint2 : source_color = vec3(0.05); uniform vec3 trim : source_color = vec3(0.05); uniform vec3 caliper : source_color = vec3(0.4, 0.02, 0.01); uniform float flake = 0.0;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic; uniform float mud = 0.0; uniform float dust = 0.15; uniform float wear = 0.0; uniform float brow = 9.0; uniform float wheelx = -0.36; uniform float camo = 0.0; uniform float tall = 1.0; // how high up the dirt reaches, against a car
-instance uniform float lit = 0.0; instance uniform float muck = 0.0;
-instance uniform float hurt = 0.0;
+instance uniform float lit : instance_index(0) = 0.0; instance uniform float muck : instance_index(1) = 0.0;
+instance uniform float hurt : instance_index(2) = 0.0;
 // Crumpled by crashes: the ends fold in first, and it always folds the same way.
 vec3 crumple(vec3 p, float h) {
 	float e = smoothstep(0.9, 2.3, abs(p.z)); vec3 q = floor(p * 2.6) + 0.5; vec3 f = smoothstep(0.0, 1.0, fract(p * 2.6)); float s = 0.0;

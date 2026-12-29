@@ -100,6 +100,7 @@ func _ready() -> void:
 	Look.apply(get_viewport(), self)
 
 ## hour 0..24, weather 0 clear, 1 cloudy, 2 rain, 3 storm, 4 fog
+var lamp_i := 0
 func set_sky(hour: float, weather: int, dt: float, indoors: bool) -> void:
 	# clouds and rain move all the time; light and colours change slowly, so ten times a second is enough
 	sky_t += dt; drift += Vector2(9.0, 4.0) * minf(dt, 0.1) * (1.0 + wet)
@@ -139,7 +140,9 @@ func set_sky(hour: float, weather: int, dt: float, indoors: bool) -> void:
 	rain.visible = not indoors
 	water.global_position = Vector3(snappedf(focus.x, 50), 0, snappedf(focus.z, 50))
 	var night := day < 0.35
-	for l in lamps:
+	var many := ceili(lamps.size() / 6.0) if lamps.size() > 300 else lamps.size() # there can be thousands, so each time looks at some of them
+	for i in many:
+		lamp_i = (lamp_i + 1) % lamps.size(); var l: Variant = lamps[lamp_i]
 		if is_instance_valid(l): l.visible = (night or l.has_meta("indoor")) and l.global_position.distance_squared_to(focus) < (900.0 if l.has_meta("indoor") else 6400.0) and (cut.is_empty() or absf(l.global_position.x - cut.c.x) > cut.half.x or absf(l.global_position.z - cut.c.y) > cut.half.y)
 
 func _process(dt: float) -> void:
@@ -149,7 +152,7 @@ func _process(dt: float) -> void:
 		pace = lerpf(pace, v if v < 600.0 else 0.0, 0.5)
 		was_at = focus
 		timer = 0.4
-		_stream()
+		_stream(); Look.ease_off(get_viewport())
 	pump(30000 if hurry else 2500)
 	if not papis.is_empty(): _glide_lights()
 
@@ -162,15 +165,19 @@ func _glide_lights() -> void:
 		var a := rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length()))
 		for i in 4: l[i].material_override.albedo_color = Color.WHITE if a > [2.4, 2.9, 3.5, 4.0][i] else Color(1, 0.08, 0.05)
 
+var close_doors: Array = [] # the ones near enough to watch, looked up again with every _stream()
 func animate_doors(people: Array, dt: float) -> void:
-	for d in doors:
+	if close_doors.is_empty(): return
+	people = people.filter(func(p): return p.distance_squared_to(focus) < 4900.0)
+	for d in close_doors:
 		if not is_instance_valid(d.node): continue
-		if d.pos.distance_squared_to(focus) > 3600: continue
 		var open := false
 		for p in people:
 			if p.distance_squared_to(d.pos) < 6.5: open = true; break
 		d.node.rotation.y = move_toward(d.node.rotation.y, d.base + (1.75 if open else 0.0), dt * 5.0)
 
+var was_gone := false
+var road_i := 0
 func _stream() -> void:
 	var f := Vector2(focus.x, focus.z)
 	var reach := clampf(900.0 + pace * 5.0, 900.0, 2000.0)
@@ -179,14 +186,17 @@ func _stream() -> void:
 		var d := Vector2(maxf(q.x, 0), maxf(q.y, 0)).length()
 		if d < reach and not live.has(s.idx) and not making.has(s.idx): _start(s.idx, _site_plan.bind(s, f - s.c), Vector3(s.c.x, s.h, s.c.y))
 		elif d > reach + 250.0: _drop(live, s.idx)
-	doors = doors.filter(func(x): return is_instance_valid(x.node))
-	lamps = lamps.filter(func(x): return is_instance_valid(x))
+	var gone := not trash.is_empty(); var tidy := gone or was_gone; was_gone = gone # nothing disappears unless a place is being cleared away
+	if tidy: doors = doors.filter(func(x): return is_instance_valid(x.node))
+	close_doors = doors.filter(func(x): return x.pos.distance_squared_to(focus) < 4225.0)
+	if tidy: lamps = lamps.filter(func(x): return is_instance_valid(x)); parked = parked.filter(func(x): return is_instance_valid(x[0]))
 	socks = socks.filter(func(x): return is_instance_valid(x))
 	papis = papis.filter(func(x): return x.all(func(y): return is_instance_valid(y)))
 	if G.s.has("hour"):
 		var wd := Flight.wind(G.s.day, G.s.hour, G.s.weather)
 		for n in socks: n.rotation = Vector3(clampf(0.9 - wd.length() * 0.14, 0.0, 0.9), atan2(wd.x, wd.z), 0)
-	for i in road_chunks.size():
+	var slices := 1 if hurry or pace > 60.0 else 3; road_i = (road_i + 1) % slices # on foot or in a car there is time to look at a third of the roads each go
+	for i in range(road_i, road_chunks.size(), slices):
 		var rc: Array = road_chunks[i]
 		var pts: PackedVector2Array = W.roads[rc[0]].pts
 		var d := minf(f.distance_to(pts[rc[1]]), minf(f.distance_to(pts[rc[2]]), f.distance_to(pts[(rc[1] + rc[2]) / 2])))
@@ -969,25 +979,43 @@ func _garden(k: Kit, l: Dictionary) -> void:
 	for i in 4: k.taper(Vector3(l.door + (1.5 + i * 0.7) * (-side), 0.3, d / 2 - 4.7), Vector3(0.6, 0.55, 0.6), Vector2(0.5, 0.5), [Color("c8553d"), Color("5a8a45"), Color("d9b23c"), Color("9a5fa0")][r.randi() % 4], false)
 	k.box(Vector3(dx - side * 2.1, 0.55, d / 2 - 1.0), Vector3(0.6, 1.1, 0.6), Color("33503f"))
 
+var parked: Array = []
+## Where a parked car changes from one version to the next.
+func _reach(e: Array) -> void:
+	var r := Vehicle.steps(e[4]); var l: Array = e[2]; var b := minf(r.y, e[3])
+	for q in e[1].get_children(): q.visibility_range_end = r.x
+	l[0].visibility_range_begin = r.x; l[0].visibility_range_end = b; l[1].visibility_range_begin = b; l[1].visibility_range_end = e[3] + 1.0; l[2].visibility_range_end = r.x
+func reach() -> void: for e in parked: if is_instance_valid(e[0]): _reach(e)
 static var still := {}
 ## A parked car that belongs to somebody in town: only for show, but solid.
 func _parked(root: Node3D, t: Transform3D, model: String, far := 170.0) -> void:
 	if not Vehicle.is_ready(model): model = "Hopper"
 	Vehicle.warm(model, 0)
 	var n := StaticBody3D.new(); n.transform = t
-	if not still.has(model): # one mesh for the whole car, with a surface for each material
-		var by := {}
-		var ms: Dictionary = Vehicle.meshes[Vehicle.key(model, 0)]
-		for nm in ms:
-			if nm.begins_with("k") or nm in ["sw", "flame"]: continue
-			for i in ms[nm][0].get_surface_count():
-				var mt: Material = ms[nm][0].surface_get_material(i)
-				if not by.has(mt): by[mt] = SurfaceTool.new()
-				by[mt].append_from(ms[nm][0], i, Transform3D(Basis(), ms[nm][1]))
-		var am := ArrayMesh.new()
-		for mt in by: by[mt].commit(am); am.surface_set_material(am.get_surface_count() - 1, mt)
-		still[model] = am
-	var mi := MeshInstance3D.new(); mi.mesh = still[model]; mi.visibility_range_end = far; n.add_child(mi)
+	var ms: Dictionary = Vehicle.meshes[Vehicle.key(model, 0)]; var light: bool = ms.hull.size() > 2
+	if not still.has(model): # one mesh for the whole car, with a surface for each material. A car with light versions gets one of each
+		still[model] = []
+		for lv in ([0, 1] if light else [-1]):
+			var by := {}
+			for nm in ms:
+				if nm.begins_with("k") or nm in ["sw", "flame"]: continue
+				if lv >= 0 and ms[nm].size() < 3: continue
+				var me: Mesh = ms[nm][2][lv] if lv >= 0 else ms[nm][0]
+				for i in me.get_surface_count():
+					var mt: Material = me.surface_get_material(i)
+					if not by.has(mt): by[mt] = SurfaceTool.new()
+					by[mt].append_from(me, i, Transform3D(Basis(), ms[nm][1]))
+			var am := ArrayMesh.new()
+			for mt in by: by[mt].commit(am); am.surface_set_material(am.get_surface_count() - 1, mt)
+			still[model].append(am)
+	if light:
+		var fine := Node3D.new(); n.add_child(fine) # up close: the real pieces, without their shadows
+		for nm in ms: if nm != "flame": var q := MeshInstance3D.new(); q.mesh = ms[nm][0]; q.position = ms[nm][1]; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fine.add_child(q)
+		var l := []
+		for i in 3: var q := MeshInstance3D.new(); q.mesh = still[model][i % 2]; n.add_child(q); l.append(q)
+		l[2].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		var e := [n, fine, l, far, D.VEHICLES[model].size.z]; parked.append(e); _reach(e)
+	else: var mi := MeshInstance3D.new(); mi.mesh = still[model][0]; mi.visibility_range_end = far; n.add_child(mi)
 	var cs := CollisionShape3D.new(); var b := BoxShape3D.new(); var z: Vector3 = D.VEHICLES[model].size
 	b.size = Vector3(z.x if far < 200.0 else 2.6, 1.3 if far < 200.0 else 3.0, z.z); cs.shape = b; cs.position.y = 0.75; n.add_child(cs)
 	root.add_child(n)

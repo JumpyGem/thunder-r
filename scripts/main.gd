@@ -411,7 +411,10 @@ func _host(dt: float) -> void:
 		_put_vehicle(c.car, c.cpos, Basis.from_euler(Vector3(c.pitch, c.cyaw, 0)).get_rotation_quaternion(), "Police car", 0.0)
 		if c.mode != "car": _put_person(c.id, c.pos, c.yaw, c.anim, "", 0)
 		else: _put_person(c.id, c.pos, c.yaw, 0, c.car, 0)
-	for c in ai.cars.values(): if c.pos.distance_squared_to(P) < 1200000: _put_vehicle(c.id, c.pos, Basis.from_euler(Vector3(c.pitch, c.yaw, 0)).get_rotation_quaternion(), c.model, 0.0)
+	for c in ai.cars.values():
+		if c.pos.distance_squared_to(P) >= 1200000: continue
+		if c.get("skip", false) and vehicles.has(c.id): seen[c.id] = Time.get_ticks_msec(); continue # it has not taken its next step yet
+		_put_vehicle(c.id, c.pos, Basis.from_euler(Vector3(c.pitch, c.yaw, 0)).get_rotation_quaternion(), c.model, 0.0)
 	for pid in G.pids:
 		var q: Dictionary = G.s.members[G.pids[pid]]
 		var st: Array = seats.get(q.id, ["", 0])

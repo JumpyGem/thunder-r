@@ -402,7 +402,7 @@ func _weapon(dt: float, blocked: bool) -> void:
 	gun.visible = ok() and not (aim > 0.9 and w.get("scope", false))
 	var want := 1.0 if Input.is_action_pressed("aim") and can and w.slot != 2 and reload <= 0 else 0.0
 	aim = move_toward(aim, want, dt * 6)
-	cam.fov = lerpf(75.0, w.zoom, aim)
+	cam.fov = lerpf(75.0, w.zoom, aim); Look.zoomed(cam.fov, main.scenery)
 	swing = maxf(0, swing - dt * 2.6)
 	var hip: Vector3 = Gunsmith.HIP[weapon]
 	var ads := Vector3(0, -Gunsmith.SIGHT[weapon][0], Gunsmith.SIGHT[weapon][1])
@@ -754,6 +754,7 @@ func _view(dt: float) -> void:
 	cam.rotate_object_local(Vector3.RIGHT, kick * 0.01)
 	if Input.is_action_pressed("aim") and not main.hud.busy(): cam.fov = lerpf(cam.fov, 35, dt * 8)
 	else: cam.fov = lerpf(cam.fov, 78 + clampf(absf(veh.speed) * 0.12, 0, 14), dt * 5)
+	Look.zoomed(cam.fov, main.scenery)
 
 func _law(dt: float) -> void:
 	if main.fun.mine(): return # the roads are closed for the event
