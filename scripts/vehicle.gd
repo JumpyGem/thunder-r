@@ -595,6 +595,13 @@ func next_flap() -> String:
 
 func _yaw() -> float: return atan2(basis.z.x, basis.z.z)
 
+## Bodywork folds and glass cracks as the shared condition drops.
+var dented := 0.0
+func _dents(h: float) -> void:
+	if not Realcar.has(model) or absf(h - dented) < 0.02: return
+	dented = h
+	for k in ["hull", "glass"]: if parts.get(k) is GeometryInstance3D: parts[k].set_instance_shader_parameter("hurt", smoothstep(0.08, 1.0, h))
+
 ## Smoke, fire and soot, worked out from the shared condition so every player sees the same.
 func _injuries(dt: float) -> void:
 	hurt_t -= dt
@@ -603,35 +610,33 @@ func _injuries(dt: float) -> void:
 	var v: Dictionary = G.s.vehicles.get(vid, {}) if G.s.has("vehicles") else {}
 	if v.is_empty(): return
 	var part: float = v.hp / float(spec.hp)
+	_dents(clampf(1.0 - part, 0.0, 1.0))
 	var l := 3 if v.hp <= 0 else (2 if v.has("fail") or part < 0.15 else (1 if part < 0.4 else 0))
 	if l == hurt_l: return
 	if hurt_l < 0 and l == 0: hurt_l = 0; return
 	hurt_l = l
 	if smoke == null:
-		smoke = _puffs(110, 4.5, Color(0.07, 0.07, 0.07, 0.8), Color(0.3, 0.3, 0.3, 0.0), 0.8); fire = _puffs(44, 0.8, Color("ffd060"), Color(0.9, 0.2, 0.03, 0.0), 0.5)
+		smoke = _puffs(60, 5.0, Color(0.05, 0.047, 0.045, 0.75), Color(0.22, 0.21, 0.20, 0.0), 1.0); fire = _puffs(34, 0.9, Color(0.05, 0.04, 0.035, 0.9), Color(0.05, 0.045, 0.04, 0.0), 0.55, 1.0)
 		glow = OmniLight3D.new(); glow.light_color = Color("ff9a40"); glow.omni_range = 14; glow.light_energy = 3.0; glow.position.y = 2.0; add_child(glow)
 	smoke.emitting = l > 0; fire.emitting = l > 1; glow.visible = l > 1
-	smoke.amount = 34 if l == 1 else 110
+	smoke.amount = 22 if l == 1 else 60
 	if soot == null:
 		soot = StandardMaterial3D.new(); soot.albedo_color = Color(0.03, 0.028, 0.026, 0.88); soot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; soot.roughness = 1.0
 	for c in get_children(): if c is MeshInstance3D: c.material_overlay = soot if l == 3 else null
 	if l == 3: engine.stop(); if box: box.hush()
 	if l == 3: speed = 0.0; spin = 0.0
 
-func _puffs(n: int, life: float, a: Color, b: Color, sz: float) -> CPUParticles3D:
-	var c := CPUParticles3D.new()
-	c.amount = n; c.lifetime = life; c.local_coords = false; c.emitting = false
-	c.position = Vector3(0, spec.size.y * 0.45, spec.size.z * 0.12)
-	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; c.emission_sphere_radius = 0.55
-	c.direction = Vector3.UP; c.spread = 25; c.initial_velocity_min = 1.0; c.initial_velocity_max = 2.6; c.gravity = Vector3(0.4, 1.6, 0.2)
-	c.scale_amount_min = 0.5; c.scale_amount_max = 1.5
-	var cv := Curve.new(); cv.add_point(Vector2(0, 0.45)); cv.add_point(Vector2(1, 1.0)); c.scale_amount_curve = cv
-	var m := BoxMesh.new(); m.size = Vector3.ONE * sz
-	var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.material = mt; c.mesh = m
-	var g := Gradient.new(); g.set_color(0, a); g.set_color(1, b); c.color_ramp = g
-	add_child(c)
-	return c
+## Soft smoke, steam or fire coming off the vehicle.
+func _puffs(n: int, life: float, a: Color, b: Color, sz: float, heat := 0.0) -> CPUParticles3D:
+	var mid := a.lerp(b, 0.5); mid.a = a.a * 0.6
+	var c := Blast.cloud({"n": n, "life": life, "size": sz, "heat": heat, "v": [1.0, 2.6], "spread": 25.0, "g": Vector3(0.4, 1.6, 0.2), "r": 0.55, "cols": [[0.0, Color(a, 0.0)], [0.12, a], [0.55, mid], [1.0, b]]})
+	c.position = Vector3(0, spec.size.y * 0.45, spec.size.z * 0.12); add_child(c); return c
+
+## It has just hit something: sparks and glass at the end that was leading.
+func crunch(h: float) -> void:
+	if not is_inside_tree() or get_parent() == null: return
+	var ahead := -1.0 if speed >= -0.5 else 1.0
+	Blast.crunch(get_parent(), to_global(Vector3(0, spec.size.y * 0.3, ahead * spec.size.z * 0.48)), global_basis.z * -ahead, h)
 
 ## How well the rear tyres bite. Says how much of the engine's push gets to the road.
 func _traction(inp: Dictionary, th: float, burn: bool, dt: float) -> float:

@@ -804,7 +804,7 @@ func _phone(m: Dictionary) -> void:
 	label("Quicker ways in:   I  inventory     M  map     J  today     T  messages     F1  controls", null, 15, DIM)
 
 const KEYS_HELP := {
-	"On foot": [["W A S D", "Move"], ["Shift", "Run"], ["Ctrl", "Crouch"], ["Space", "Jump, open a parachute"], ["E", "Use, talk, get in. Hold it to work"], ["C", "See yourself from behind"], ["F", "Torch"]],
+	"On foot": [["W A S D", "Move"], ["Shift", "Run"], ["Ctrl", "Crouch. Press it again to stand"], ["X", "Lie down and crawl. Space or X gets you up"], ["Alt + A or D", "Lean left or right"], ["Space", "Jump, open a parachute"], ["E", "Use, talk, get in. Hold it to work"], ["C", "See yourself from behind"], ["F", "Torch"]],
 	"Fighting": [["Left mouse", "Fire"], ["Right mouse", "Aim"], ["1 to 9", "Use your quick bar"], ["Mouse wheel", "Next weapon"], ["R", "Reload"], ["G", "Throw a grenade"], ["H", "Bandage yourself"], ["Q", "Squad orders"], ["Z", "Mark what you are looking at for your team"]],
 	"Pages": [["Tab", "Phone"], ["I", "Inventory"], ["J", "Things to do"], ["M", "Map"], ["T", "Messages"], ["F1", "This page"], ["Esc", "Settings, or close a page"]],
 	"With a friend": [["Get in second", "Gunner in tanks and army helicopters"], ["K", "Hand the controls to them"], ["Z", "Mark a target. You both get paid if they hit it"]],

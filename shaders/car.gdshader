@@ -3,8 +3,15 @@ shader_type spatial;
 uniform vec3 paint : source_color = vec3(0.3); uniform vec3 paint2 : source_color = vec3(0.05); uniform vec3 trim : source_color = vec3(0.05); uniform vec3 caliper : source_color = vec3(0.4, 0.02, 0.01); uniform float flake = 0.0;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic; uniform float mud = 0.0; uniform float dust = 0.15; uniform float wear = 0.0;
 instance uniform float lit = 0.0;
+instance uniform float hurt = 0.0;
+// Crumpled by crashes: the ends fold in first, and it always folds the same way.
+vec3 crumple(vec3 p, float h) {
+	float e = smoothstep(0.9, 2.3, abs(p.z)); vec3 q = floor(p * 2.6) + 0.5; vec3 f = smoothstep(0.0, 1.0, fract(p * 2.6)); float s = 0.0;
+	for (int i = 0; i < 8; i++) { vec3 o = vec3(float(i & 1), float((i >> 1) & 1), float((i >> 2) & 1)); vec3 w = mix(1.0 - f, f, o); s += fract(sin(dot(floor(p * 2.6) + o, vec3(12.98, 78.23, 37.71))) * 43758.5) * w.x * w.y * w.z; }
+	s = s * 2.0 - 0.7; float k = h * (0.25 + e); return p + vec3(-sign(p.x) * s * 0.17 * smoothstep(0.2, 0.7, abs(p.x)), -s * 0.16  * smoothstep(0.3, 0.8, p.y), -sign(p.z) * (0.10 + s * 0.28) * e) * k;
+}
 varying vec3 op; varying vec3 on; varying flat int id; varying float ao;
-void vertex() { op = VERTEX; on = NORMAL; id = int(COLOR.r * 25.5 + 0.5); ao = id == 0 ? mix(0.55, 1.0, COLOR.g) : mix(0.28, 1.0, COLOR.g); }
+void vertex() { op = VERTEX; on = NORMAL; id = int(COLOR.r * 25.5 + 0.5); if (hurt > 0.0) { vec3 t1 = normalize(cross(NORMAL, abs(NORMAL.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0))) * 0.03; vec3 t2 = normalize(cross(NORMAL, t1)) * 0.03; vec3 b = crumple(VERTEX, hurt); vec3 nn = normalize(cross(crumple(VERTEX + t1, hurt) - b, crumple(VERTEX + t2, hurt) - b)); NORMAL = dot(nn, NORMAL) < 0.0 ? -nn : nn; VERTEX = b; } ao = id == 0 ? mix(0.55, 1.0, COLOR.g) : mix(0.28, 1.0, COLOR.g); }
 float tri(vec3 p, vec3 w) { return texture(noise, p.zy).r * w.x + texture(noise, p.xz).r * w.y + texture(noise, p.xy).r * w.z; }
 void fragment() {
 	vec3 col = vec3(0.02); float ro = 0.6; float me = 0.0; float ct = 0.0; vec3 glow = vec3(0.0); float dirt = 1.0;
@@ -33,6 +40,7 @@ void fragment() {
 	bool wheel = id == 2 || id == 9; float h = wheel ? 0.35 : op.y;
 	ro += (b - 0.5) * (ct > 0.5 ? 0.03 : 0.12);
 	if (wear > 0.0 && (id == 0 || id == 3 || id == 9)) { vec3 e = fwidth(normalize(NORMAL)); float cv = clamp(length(e) / max(length(fwidth(VERTEX)), 0.0001) * 0.010, 0.0, 1.0); float wr = clamp(cv * smoothstep(0.45, 0.62, b * 0.6 + c * 0.4) * wear, 0.0, 1.0) * smoothstep(14.0, 5.0, -VERTEX.z); col = mix(col, vec3(0.30, 0.29, 0.28), wr); me = mix(me, 0.6, wr); ct *= 1.0 - wr; }
+	if (hurt > 0.0 && id == 0) { float sc = smoothstep(0.62, 0.70, c * 0.5 + b * 0.5 + hurt * 0.16) * hurt; col = mix(col, vec3(0.16, 0.155, 0.15), sc); ct *= 1.0 - sc; ro = mix(ro, 0.55, sc); }
 	float up = clamp(on.y, 0.0, 1.0); float ds = clamp(dust * dirt * (0.05 + 0.45 * up * step(ao, 0.9) + 0.25 * up + 0.55 * smoothstep(1.1, 0.25, h)) * mix(0.45, 1.25, a * 0.5 + b * 0.5), 0.0, 1.0); col = mix(col, vec3(0.20, 0.18, 0.15), ds * 0.5); ro = mix(ro, 0.92, ds * 0.75); ct *= 1.0 - ds;
 	float hh = h / 0.86; float m = clamp(smoothstep(0.50, 0.66, c * 0.45 + b * 0.40 + a * 0.15 + (0.62 - hh) * 0.55) * mud * dirt * smoothstep(1.35, 0.7, hh), 0.0, 1.0); if (wheel) m *= 0.62;
 	col = mix(col, vec3(0.135, 0.105, 0.075) * mix(0.6, 1.25, c), m); ro = mix(ro, 0.78, m); me = mix(me, 0.0, m); ct *= 1.0 - m;

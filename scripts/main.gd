@@ -41,7 +41,7 @@ var pad: Pad
 var make_us := 0
 
 const KEYS := {"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "mark": KEY_Z, "swap": KEY_K, "jump": KEY_SPACE, "run": KEY_SHIFT, "crouch": KEY_CTRL, "use": KEY_E, "reload": KEY_R, "phone": KEY_TAB, "menu": KEY_ESCAPE, "slot1": KEY_1, "slot2": KEY_2, "slot3": KEY_3,
-	"grenade": KEY_G, "bandage": KEY_H, "torch": KEY_F, "camera": KEY_C, "talk": KEY_V, "radio": KEY_B, "map": KEY_M, "look": KEY_ALT, "chat": KEY_T, "tower": KEY_Y, "field": KEY_O, "flare": KEY_X, "today": KEY_J, "squad": KEY_Q, "bag": KEY_I, "help": KEY_F1, "freelook": KEY_L}
+	"grenade": KEY_G, "bandage": KEY_H, "torch": KEY_F, "camera": KEY_C, "talk": KEY_V, "radio": KEY_B, "map": KEY_M, "look": KEY_ALT, "chat": KEY_T, "tower": KEY_Y, "field": KEY_O, "flare": KEY_X, "prone": KEY_X, "today": KEY_J, "squad": KEY_Q, "bag": KEY_I, "help": KEY_F1, "freelook": KEY_L}
 
 func _enter_tree() -> void:
 	for a in KEYS:
@@ -211,7 +211,7 @@ func _put_person(id: String, pos: Vector3, yw: float, an: int, vid: String, st: 
 		p.anim = Person.DRIVE if st == 0 else Person.SIT
 		return
 	p.visible = true; p.ride = null; p.low = 0.0
-	p.anim = an
+	p.anim = an & 31; p.manner(an >> 5)
 	if p.has_meta("new"): p.remove_meta("new"); p.place(pos, yw)
 	p.target_pos = pos; p.target_yaw = yw
 
@@ -312,7 +312,7 @@ func _process(dt: float) -> void:
 			send_t = 1.0 / 15
 			var v = player.veh
 			var drv = v != null and player.seat == 0
-			_mine.rpc_id(1, [P, player.yaw, player.anim, v.global_position if drv else Vector3.ZERO, v.quaternion if drv else Quaternion.IDENTITY, v.turret_yaw if v != null else 0.0])
+			_mine.rpc_id(1, [P, player.yaw, player.anim + player.manner() * 32, v.global_position if drv else Vector3.ZERO, v.quaternion if drv else Quaternion.IDENTITY, v.turret_yaw if v != null else 0.0])
 			if drv and (player.used > 25 or v.crash > 0): _wear.rpc_id(1, player.used, v.crash); player.used = 0; v.crash = 0
 	if player.veh and (player.third or player.veh.kind in ["car", "bike"]) and G.m().status == "ok": _put_person(G.me, P, 0.0, 0, player.veh.vid, player.seat) # your own body, seen from outside
 	elif fun.dancing: _put_person(G.me, P, player.yaw + PI * 0.0, player.anim, "", 0); if people.has(G.me) and people[G.me].label: people[G.me].label.visible = false
@@ -354,7 +354,7 @@ func _under_roof(p: Vector3) -> bool:
 	if id == "" or d.size() != 6: return
 	var q: Dictionary = G.s.members[id]
 	if not d[0] is Vector3 or not d[0].is_finite(): return
-	q.pos = d[0]; q.yaw = d[1]; q.anim = clampi(int(d[2]), 0, 14)
+	q.pos = d[0]; q.yaw = d[1]; q.anim = clampi(int(d[2]) & 31, 0, 16); q.how = clampi(int(d[2]) >> 5, 0, 127)
 	if seats.has(id) and seats[id][1] == 0 and d[3] is Vector3 and d[3] != Vector3.ZERO:
 		var v: Dictionary = G.s.vehicles.get(seats[id][0], {})
 		if not v.is_empty(): v.pos = d[3]; v.yaw = d[4].get_euler().y; _put_vehicle(v.id, d[3], d[4], "", d[5] if duo.gunner(v.id) == "" or v.model.contains("tank") == false else vehicles[v.id].turret_yaw)
@@ -377,13 +377,14 @@ func wear(vid: String, u: float, c: float, by: String) -> void:
 	var rng: float = {"car": 70000.0, "bike": 80000.0, "tank": 35000.0, "heli": 90000.0, "jet": 260000.0}[D.VEHICLES[v.model].kind]
 	v.fuel = maxf(0, v.fuel - u / rng)
 	if c > 0:
+		if c > 14.0: G.send_fx("crunch", {"veh": vid, "h": clampf(c / 130.0, 0.1, 1.5)})
 		host_hit("", "", vid, c)
 		if c > 120: host_hit("", by, "", c * 0.12)
 	G.dirty = true
 
 func _host(dt: float) -> void:
 	var me: Dictionary = G.m()
-	me.pos = player.global_position; me.yaw = player.yaw; me.anim = player.anim
+	me.pos = player.global_position; me.yaw = player.yaw; me.anim = player.anim; me.how = player.manner()
 	if player.veh and player.seat == 0 and G.s.vehicles.has(player.veh.vid):
 		var v: Dictionary = G.s.vehicles[player.veh.vid]
 		v.pos = player.veh.global_position; v.yaw = player.veh._yaw()
@@ -414,7 +415,7 @@ func _host(dt: float) -> void:
 	for pid in G.pids:
 		var q: Dictionary = G.s.members[G.pids[pid]]
 		var st: Array = seats.get(q.id, ["", 0])
-		_put_person(q.id, q.pos, q.get("yaw", 0.0), q.get("anim", 0) if q.status != "down" else 4, st[0], st[1])
+		_put_person(q.id, q.pos, q.get("yaw", 0.0), q.get("anim", 0) + int(q.get("how", 0)) * 32 if q.status != "down" else 4, st[0], st[1])
 
 func _broadcast() -> void:
 	for pid in G.pids:
@@ -426,7 +427,7 @@ func _broadcast() -> void:
 		for q in ai.players():
 			if q.id == G.pids[pid]: continue
 			var st: Array = seats.get(q.id, ["", 0])
-			ps.append([q.id, q.pos, q.get("yaw", 0.0), q.get("anim", 0) if q.status != "down" else 4, st[0], st[1]])
+			ps.append([q.id, q.pos, q.get("yaw", 0.0), q.get("anim", 0) + int(q.get("how", 0)) * 32 if q.status != "down" else 4, st[0], st[1]])
 		for c in ai.police.cops.values():
 			if c.pos.distance_squared_to(at) > 640000: continue
 			vs.append([c.car, c.cpos, Basis.from_euler(Vector3(c.pitch, c.cyaw, 0)).get_rotation_quaternion(), "Police car", 0.0]); ps.append([c.id, c.pos, c.yaw, c.anim if c.mode != "car" else 0, c.car if c.mode == "car" else "", 0])
@@ -705,6 +706,8 @@ func _bit(p: Vector3, i: int) -> void:
 	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.09, 0.085, 0.08) if i % 3 else Color(0.3, 0.32, 0.3)
 	m.material = mt; n.mesh = m
 	add_child(n); n.global_position = p
+	if i % 2 == 0:
+		var trail := Blast.cloud({"n": 14, "life": 1.3, "size": 0.32, "heat": 0.7, "v": [0.1, 0.5], "r": 0.05, "cols": [[0.0, Color(0.06, 0.055, 0.05, 0.8)], [1.0, Color(0.2, 0.19, 0.18, 0)]]}); n.add_child(trail); trail.emitting = true; get_tree().create_timer(6.0).timeout.connect(func(): if is_instance_valid(trail): trail.emitting = false)
 	var st := {"v": Vector3(randf_range(-1, 1), randf_range(0.5, 1.5), randf_range(-1, 1)) * randf_range(7, 15), "w": Vector3(randf(), randf(), randf()) * 9.0, "last": 22.0}
 	tmp.append({"node": n, "t": 22.0, "fn": func(x, t):
 		var dt: float = st.last - t
@@ -717,38 +720,9 @@ func _bit(p: Vector3, i: int) -> void:
 
 func _boom(p: Vector3, r: float) -> void:
 	_sound("boom", p, 10, 3500 if r > 20 else 900)
-	var l := OmniLight3D.new()
-	l.omni_range = r * 4; l.light_color = Color("ffb060"); l.light_energy = 8
-	add_child(l)
-	l.global_position = p + Vector3(0, 1, 0)
-	tmp.append({"node": l, "t": 0.5, "fn": func(x, t): x.light_energy = t * 16})
-	for i in 2:
-		var c := CPUParticles3D.new()
-		c.one_shot = true; c.amount = 34 if r < 8 else 80; c.explosiveness = 0.95
-		c.lifetime = 1.0 if i == 0 else 3.5
-		c.direction = Vector3.UP; c.spread = 85
-		c.initial_velocity_min = r * 0.6; c.initial_velocity_max = r * 1.6
-		c.gravity = Vector3(0, -3 if i == 0 else 1.5, 0)
-		c.damping_min = r * 0.5; c.damping_max = r * 0.9
-		c.scale_amount_min = 0.5; c.scale_amount_max = 1.6
-		var m := BoxMesh.new()
-		m.size = Vector3.ONE * minf(r, 6.0 if r < 20 else r) * 0.15
-		var mt := StandardMaterial3D.new()
-		mt.vertex_color_use_as_albedo = true
-		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if i == 0 else BaseMaterial3D.SHADING_MODE_PER_PIXEL
-		m.material = mt
-		c.mesh = m
-		var g := Gradient.new()
-		g.set_color(0, Color("fff2b0") if i == 0 else Color(0.25, 0.24, 0.23, 0.9))
-		g.set_color(1, Color(0.9, 0.25, 0.05, 0) if i == 0 else Color(0.4, 0.4, 0.4, 0))
-		c.color_ramp = g
-		add_child(c)
-		c.global_position = p
-		c.emitting = true
-		tmp.append({"node": c, "t": 4.0})
-	var d = player.global_position.distance_to(p)
-	if d < r * 5: player.kick = 5.0
+	Blast.boom(self, p, r)
+	var d := player.global_position.distance_to(p)
+	if d < r * 6: player.kick = maxf(player.kick, 7.0 * (1.0 - d / (r * 6)))
 
 func range_targets(f: int) -> Array:
 	var s: Dictionary = W.base_of(f)
@@ -765,6 +739,7 @@ func _on_fx(k: String, d: Dictionary) -> void:
 		"boom":
 			_boom(d.pos, d.r)
 			for i in d.get("bits", 0): _bit(d.pos, i)
+		"crunch": if vehicles.has(d.veh): vehicles[d.veh].crunch(d.h)
 		"settle": if vehicles.has(d.veh) and not vehicles[d.veh].driven: vehicles[d.veh].t_pos = d.pos; vehicles[d.veh].t_rot = Quaternion(Vector3.UP, d.yaw); vehicles[d.veh].ai = false
 		"shout": if people.has(d.id) and people[d.id].in_vehicle == "": people[d.id].say(d.t, 5.0)
 		"seat":

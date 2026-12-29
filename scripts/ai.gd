@@ -319,7 +319,7 @@ func _scan(b: Dictionary, q: Dictionary) -> void:
 		if b.tgt == "" and d > 9:
 			var to := atan2(-(o.pos.x - b.pos.x), -(o.pos.z - b.pos.z))
 			if absf(angle_difference(b.yaw, to)) > 1.25: continue
-		if not tac.sees(b.pos, o.pos, o.get("anim", 1) == 5): continue
+		if not tac.sees(b.pos, o.pos, o.get("anim", 1) in [5, 15]): continue
 		best = o.id; bd = d
 	if best != "" and b.tgt == "":
 		for c in bots.values():

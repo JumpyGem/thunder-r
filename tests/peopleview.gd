@@ -12,7 +12,9 @@ func _init() -> void:
 	for i in n:
 		var p = P.new(); w.add_child(p); p.setup("s%d" % (i + int(OS.get_environment("SEED"))), int(a[1]), int(OS.get_environment("RANK")), int(OS.get_environment("CIV")), "", LL[i] if i < LL.size() else ({"body": body} if body else {}).merged({"build": BUILD[i % 4], "tall": [1.0, 1.0, 1.04, 0.95][i % 4]} if OS.get_environment("BUILDS") else {})); p.place(Vector3((i - (n - 1) / 2.0) * 1.15, 0, 0), PI + yaw); p.anim = int(a[i + 2]); p.set_process(false); ps.append(p)
 	var cam := Camera3D.new(); w.add_child(cam); cam.fov = 30; var dist := maxf(3.6, n * 1.25) if not OS.get_environment("NEAR") else n * .75; cam.look_at_from_position(Vector3(0, 1.35 if dist > n else 1.6, dist), Vector3(0, 0.95 if dist > n else 1.45, 0))
-	for i in 70:
-		for p in ps: p.pose(1.0 / 60, {1: 1.4, 2: 4.5}.get(p.anim, 0.0) / 60)
+	var how := OS.get_environment("HOW").split(",", false); for i in mini(how.size(), ps.size()): ps[i].manner(int(how[i])) # 1 leans right, 2 left, +4 reloads, +8 times how high they look (8 is level)
+	var go := OS.get_environment("GO").split(",", false)
+	for i in 70 + int(OS.get_environment("WAIT")):
+		for j in ps.size(): ps[j].pose(1.0 / 60, (float(go[j]) if j < go.size() else {1: 1.4, 2: 4.5}.get(ps[j].anim, 0.0)) / 60)
 		await process_frame
 	root.get_texture().get_image().save_jpg(a[0], 0.93); print("shot"); quit()
