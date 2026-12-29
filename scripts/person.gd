@@ -128,6 +128,8 @@ func _real(hip: Node3D, lk: Dictionary, f: int, rank: int, civ: int, h: int) -> 
 	real = Soldier.body(suit, build, tall, wear, CAMO[f], cloth, kit, skin, hair, legs); add_child(real)
 	shaped = {"l": "relax", "r": "relax"}; palms = Hands.add(real, who, tall, "gloves" in g, (Color("2a2b2c") if f in [2, 4] or civ == 2 else Color("3b382f")) if "gloves" in g else skin)
 	var top := Node3D.new(); top.position.y = .018 if suit == who else -.030; top.scale = Vector3.ONE * tall; parts.head.add_child(top); face = Face.head(bare); top.add_child(face)
+	if suit != who and "mask" in up: # our own uniform has no mask, so it borrows the pack's, which was made for a head sitting a little higher
+		up.erase("mask"); var mk := Soldier.on_head(who, ["mask"], [Soldier.material(who, false, CAMO[f], TINT[f], kit, skin, hair), Soldier.material(who, true, CAMO[f], TINT[f], kit, skin, hair)]); mk.position.y += .048; top.add_child(mk)
 	if not up.is_empty(): top.add_child(Soldier.on_head(suit, up, [Soldier.material(suit, false, CAMO[f], TINT[f], kit, skin, hair), Soldier.material(suit, true, CAMO[f], TINT[f], kit, skin, hair)]))
 	if hat in ["beret", "cap"]: face.add_child(Face.hat(hat, Color("141a26") if civ == 2 else (D.FACTIONS[f].col.darkened(0.62) if hat == "beret" else D.FACTIONS[f].camo.darkened(0.15)), D.FACTIONS[f].col))
 
