@@ -60,6 +60,9 @@ var tv_w := 0.0            # and how fast it is turning
 var tv_age := 9.0          # seconds since the last snapshot
 var hurt_t := 0.0
 var lit_up := false
+var muck := -1.0             # how much of the countryside is stuck to it
+var muck_shown := -1.0
+var muck_t := 0.0
 var hurt_l := -1             # 0 fine, 1 smoking, 2 burning, 3 wreck
 var smoke: CPUParticles3D
 var fire: CPUParticles3D
@@ -108,7 +111,7 @@ static func is_ready(m: String, f := 0) -> bool:
 	return y
 static func tidy(all := false) -> void:
 	while not jobs.is_empty() and (all or WorkerThreadPool.is_task_completed(jobs[0])): WorkerThreadPool.wait_for_task_completion(jobs.pop_front())
-	if all: coming.clear()
+	if all: coming.clear(); Realcar.finish(); Realair.finish()
 	for k in coming.keys():
 		var e: Array = coming[k]
 		if meshes.has(k): coming.erase(k)
@@ -595,6 +598,23 @@ func next_flap() -> String:
 
 func _yaw() -> float: return atan2(basis.z.x, basis.z.z)
 
+## Driving over earth throws up mud, more of it in the wet; rain on the road and a visit to a workshop wash it off. Everyone works it out for themselves from how the car moves.
+func _muck(dt: float) -> void:
+	muck_t += dt
+	if muck_t < 0.5 or kind not in ["car", "bike", "tank"]: return
+	var t := muck_t; muck_t = 0.0; var sp := absf(speed) if driven else moving
+	if muck < 0.0: muck = 0.10 + 0.30 * float(absi(hash(vid + "muck")) % 100) / 100.0 + (0.18 if spec.has("mil") else 0.0) # no two have had the same week
+	if sp > 1.5:
+		var smp := W.sample(Vector2(global_position.x, global_position.z)); var wet_: bool = G.s.weather in [2, 3]
+		if smp.y > 0.5 and smp.w < 0: muck += minf(sp, 22.0) * t * (0.0011 if wet_ else 0.0005)
+		elif wet_: muck -= t * 0.004
+	elif G.s.weather in [2, 3]: muck -= t * 0.001
+	elif muck > 0.02 and Engine.get_process_frames() % 4 == 0 and not W.nearest_point(["service"], global_position, 14).is_empty(): muck -= t * 0.4
+	muck = clampf(muck, 0.0, 1.0)
+	if absf(muck - muck_shown) < 0.02: return
+	muck_shown = muck
+	for k in parts: if parts[k] is GeometryInstance3D: parts[k].set_instance_shader_parameter("muck", muck * (0.35 if k in ["turret", "barrel"] else 1.0))
+
 ## Bodywork folds and glass cracks as the shared condition drops.
 var dented := 0.0
 func _dents(h: float) -> void:
@@ -747,6 +767,7 @@ func _tyres(dt: float) -> void:
 func _process(dt: float) -> void:
 	if not G.s.has("hour"): return # the host has just left
 	_injuries(dt)
+	_muck(dt)
 	_tyres(dt)
 	if not driven:
 		var land := kind in ["car", "bike", "tank"]
@@ -798,7 +819,7 @@ func _process(dt: float) -> void:
 	if parts.has("barrel"): parts.barrel.rotation.x = lerp_angle(parts.barrel.rotation.x, gun_up, dt * 4)
 	if parts.has("k0") and moving + absf(speed) > 0.1:
 		var tw := absf(speed) * signf(speed) if driven else moving
-		for i in 18: parts["k%d" % i].rotation.x -= tw * dt / 0.3
+		for i in 18: if parts.has("k%d" % i): parts["k%d" % i].rotation.x -= tw * dt / 0.3
 	if parts.has("m0"): # missiles leave the wings as they are used
 		var am: int = G.s.vehicles.get(vid, {}).get("ammo", {}).get("Missiles", 6) if G.s.has("vehicles") else 6
 		if am != left_m: left_m = am; for i in 10: if parts.has("m%d" % i): parts["m%d" % i].visible = i < am

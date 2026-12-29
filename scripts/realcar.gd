@@ -32,7 +32,9 @@ static func paint(m: String, col: Color) -> ShaderMaterial:
 	var k := "%s|%s" % [m, col.to_html()]
 	if mats.has(k): return mats[k]
 	var s: Dictionary = S[m]; var r := ShaderMaterial.new(); r.shader = load("res://shaders/car.gdshader")
-	r.set_shader_parameter("noise", load("res://assets/world/tex/noise.webp")); r.set_shader_parameter("paint", Color(col.srgb_to_linear() * s.get("tone", 1.0), 1.0).linear_to_srgb())
+	r.set_shader_parameter("noise", load("res://assets/world/tex/noise.webp")); var l := col.srgb_to_linear() * float(s.get("tone", 1.0)); l *= minf(1.0, 0.52 / maxf(maxf(l.r, l.g), maxf(l.b, 0.01))) # real white paint is not as bright as pure white, which glares in the sun
+	r.set_shader_parameter("paint", Color(l, 1.0).linear_to_srgb())
+	r.set_shader_parameter("brow", s.eye.y - 0.14)
 	for q in ["mud", "dust", "wear", "flake", "paint2", "trim", "caliper"]: if s.has(q): r.set_shader_parameter(q, s[q])
 	mats[k] = r; return r
 
@@ -47,6 +49,10 @@ static func path(m: String) -> String: return "res://assets/cars/%s.glb" % S[m].
 ## Starts loading a car in the background. Only the engine's own loader may do this: two threads calling load() on these files can lock the game up.
 static func prepare(m: String) -> void:
 	if not scenes.has(S[m].file) and ResourceLoader.load_threaded_get_status(path(m)) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(path(m))
+## Loads still running when the game closes would crash it, so they are seen through first.
+static func finish() -> void:
+	for m in S:
+		for p in [path(m)]: if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: ResourceLoader.load_threaded_get(p)
 static func is_loaded(m: String) -> bool: return scenes.has(S[m].file) or ResourceLoader.load_threaded_get_status(path(m)) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
 
 ## Main thread only.

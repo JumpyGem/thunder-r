@@ -168,7 +168,7 @@ def finish_car(out, origins={}, gone=("glass",)):
         for o in obs:
             me = o.data; ca = me.color_attributes.new("Col", 'BYTE_COLOR', 'CORNER'); ks = [IDS.index("lamp" if name == "lamps" and m.name == "lens" else m.name) * 10 / 255 for m in me.materials]
             a = np.ones(len(me.loops) * 4, dtype=np.float32); mi = np.empty(len(me.polygons), dtype=np.int32); me.polygons.foreach_get("material_index", mi); lt = np.empty(len(me.polygons), dtype=np.int32); me.polygons.foreach_get("loop_total", lt)
-            a[0::4] = np.repeat(np.array(ks)[mi], lt); a[2::4] = 0.0; ca.data.foreach_set("color", a)
+            a[0::4] = np.repeat(np.array(ks)[mi], lt); a[2::4] = 1.0 if o.get("inside") else 0.0; ca.data.foreach_set("color", a)
     if "lamps" in parts: parts["hull"] += parts.pop("lamps")
     one = bpy.data.materials.new("car"); one.use_nodes = True
     def join(obs):
