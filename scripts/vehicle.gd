@@ -59,6 +59,7 @@ var tv := Vector3.ZERO       # speed as seen from the snapshots, for machines so
 var tv_w := 0.0            # and how fast it is turning
 var tv_age := 9.0          # seconds since the last snapshot
 var hurt_t := 0.0
+var lit_up := false
 var hurt_l := -1             # 0 fine, 1 smoking, 2 burning, 3 wreck
 var smoke: CPUParticles3D
 var fire: CPUParticles3D
@@ -232,8 +233,9 @@ static func _build(model: String, f: int, coat := "Standard") -> Dictionary:
 	if coat != "Standard": col = Color(Honours.PAINT[coat][0]); c2 = Color(Honours.PAINT[coat][1])
 	if Helismith.S.has(model): return Helismith.build(model, col, c2)
 	if Milsmith.S.has(model): return Milsmith.build(model, col, c2, coat != "Standard")
+	if Realcar.has(model): out = Realcar.build(model, col)
+	elif Carsmith.S.has(model): out = Carsmith.build(model, col)
 	if Carsmith.S.has(model):
-		out = Carsmith.build(model, col)
 		if s.has("police"): # blue chequers and a light bar
 			for sx in [-1, 1]:
 				for i in 24: k.box(Vector3(sx * 0.928, 0.70 + (0.07 if i % 2 else 0.0), -0.95 + i * 0.084), Vector3(0.012, 0.07, 0.084), Color("1f4fa8"), false)
@@ -249,6 +251,7 @@ static func _build(model: String, f: int, coat := "Standard") -> Dictionary:
 
 func eye(seat: int) -> Vector3:
 	var z: Vector3 = spec.size
+	if Realcar.has(model): return Realcar.eye(model, seat)
 	if Carsmith.S.has(model):
 		var c := Carsmith.style(model)
 		return Vector3(-0.36 if seat % 2 == 0 else 0.36, c.cab[4] - (0.19 if c.has("rear") and not c.has("lift") else 0.13), (c.seat if seat < 2 else c.rear) + 0.02)
@@ -794,6 +797,7 @@ func _process(dt: float) -> void:
 		parts.bar_r.visible = not on or odd; parts.bar_b.visible = not on or not odd
 		if ai and not radio.playing: radio.stream = Sfx.get_sound("siren"); radio.max_distance = 260; radio.unit_size = 9; radio.volume_db = -9; radio.play()
 	lamp.visible = occupied and (G.s.hour > 18.6 or G.s.hour < 6.2 or G.s.weather >= 2) and global_position.distance_squared_to(get_viewport().get_camera_3d().global_position) < 6400
+	if Realcar.has(model) and lamp.visible != lit_up: lit_up = lamp.visible; parts.hull.set_instance_shader_parameter("lit", 1.0 if lit_up else 0.0)
 	if occupied:
 		var sp := absf(speed) if driven else moving
 		if box: box.tick(sp / spec.top, pedal if driven else -1.0, wspin, dt, driven and speed < -0.3)

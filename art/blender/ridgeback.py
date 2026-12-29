@@ -6,6 +6,7 @@ reset()
 mat("paint", (0.085, 0.105, 0.045), 0.38, 0.0); mat("plastic", (0.018, 0.018, 0.019), 0.62); mat("rubber", (0.013, 0.013, 0.013), 0.85); mat("steel", (0.10, 0.10, 0.105), 0.5, 0.7)
 mat("bright", (0.75, 0.75, 0.77), 0.18, 1.0); mat("glass", (0.03, 0.04, 0.04), 0.03, 0.0, glass=True); mat("lens", (0.9, 0.92, 0.95), 0.03, 0.0, glass=True)
 mat("red", (0.35, 0.008, 0.008), 0.15); mat("amber", (0.75, 0.22, 0.01), 0.15); mat("seat", (0.035, 0.032, 0.028), 0.8); mat("under", (0.02, 0.019, 0.017), 0.9); mat("rim", (0.05, 0.052, 0.055), 0.45, 0.6); mat("canvas", (0.16, 0.14, 0.09), 0.95); mat("plate", (0.7, 0.7, 0.66), 0.4)
+mat("leather", (0.25, 0.24, 0.22), 0.8)
 R, W, X, YF, YR = 0.405, 0.27, 0.795, 1.40, -1.38
 BELT = 1.14
 def skin(z, y):
@@ -178,10 +179,10 @@ for x, y in ((-0.41, 0.0), (0.41, 0.0), (-0.41, -0.88), (0.41, -0.88)):
     box((0.34, 0.36, 0.10), (x, y, 0.64), "plastic", bev=0.01)
 tube([(-0.76, -0.42, 0.62), (-0.70, -0.42, 1.80), (0.70, -0.42, 1.80), (0.76, -0.42, 0.62)], 0.024, "steel", bend=0.14)
 rod((0.02, 0.28, 0.74), (0.02, 0.24, 0.93), 0.009, "steel"); lathe([(-0.025, 0), (-0.02, 0.02), (0.01, 0.026), (0.025, 0.014), (0.028, 0)], (0.02, 0.24, 0.94), "plastic", axis='z', n=16)
-box((1.55, 0.02, 0.60), (0, 0.86, 0.86), "under", bev=0); box((1.50, 2.5, 0.02), (0, -0.85, 1.872), "seat", bev=0); box((0.24, 0.03, 0.07), (0, 0.50, 1.76), "plastic", bev=0.02, seg=3)
+box((1.55, 0.02, 0.60), (0, 0.86, 0.86), "under", bev=0); box((1.50, 2.62, 0.02), (0, -0.80, 1.868), "leather", bev=0); box((0.24, 0.03, 0.07), (0, 0.50, 1.76), "plastic", bev=0.02, seg=3)
 box((0.055, 0.70, 0.45), (0.80, 0.35, 0.82), "plastic", bev=0.02, mirror=True); box((0.055, 0.74, 0.45), (0.80, -0.52, 0.82), "plastic", bev=0.02, mirror=True)
 # ---- steering wheel, turning about its own middle
-SW = (-0.41, 0.42, 1.10)
+SW = (-0.41, 0.40, 1.17)
 def ring(R0, r, m, part, at, tilt, n=40):
     bm = bmesh.new(); rr = [[bm.verts.new(((R0 + r * cos(b)) * cos(a), r * sin(b), (R0 + r * cos(b)) * sin(a))) for b in [2 * pi * j / 10 for j in range(10)]] for a in [2 * pi * i / n for i in range(n)]]
     for i in range(n):
@@ -189,7 +190,7 @@ def ring(R0, r, m, part, at, tilt, n=40):
     forge._done(bm, m, part, at, tilt, False, 60)
 ring(0.185, 0.015, "plastic", "sw", SW, (0, 0, 0)); box((0.13, 0.05, 0.11), SW, "plastic", "sw", bev=0.025, seg=3)
 for a in (200, 340, 270): rod(Vector(SW), Vector(SW) + Vector((0.18 * cos(radians(a)), 0, 0.18 * sin(radians(a)))), 0.014, "steel", "sw", n=8)
-rod(Vector(SW) + Vector((0, 0.02, -0.01)), (-0.41, 0.66, 1.0), 0.03, "plastic")
+rod(Vector(SW) + Vector((0, 0.02, -0.01)), (-0.41, 0.64, 1.06), 0.03, "plastic")
 # ---- wheels: steel rim, all-terrain tyre with real blocks
 def wheel(part, at, s, spare=False):
     """s is the side that faces out."""
@@ -228,4 +229,4 @@ arg = sys.argv[sys.argv.index("--") + 1:]
 if len(arg) > 1:
     P = arg[1]; picture(P + "/car_a.jpg", (4.4, 5.6, 1.9), (0, 0.0, 1.05), 42); picture(P + "/car_b.jpg", (-4.6, -5.2, 2.2), (0, -0.2, 1.05), 42)
     for o in [o for o in bpy.data.objects if o.name.startswith("Plane")]: bpy.data.objects.remove(o)
-finish(arg[0], {**hubs, "sw": SW})
+finish_car(arg[0], {**hubs, "sw": SW})

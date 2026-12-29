@@ -17,7 +17,8 @@ func _init() -> void:
 		t = Time.get_ticks_msec() - t
 		var tris := 0
 		for k in parts:
-			var mi := MeshInstance3D.new(); mi.mesh = parts[k][0]; mi.position = parts[k][1]; n.add_child(mi); tris += mi.mesh.get_faces().size() / 3
+			var mi := MeshInstance3D.new(); mi.mesh = parts[k][0]; mi.position = parts[k][1]; mi.set_meta("nm", k); if k == "sw": mi.basis = Basis(Vector3.RIGHT, -0.4)
+			n.add_child(mi); tris += mi.mesh.get_faces().size() / 3
 		print(m, " tris ", tris, " build ms ", t)
 		for v in [["f", Vector3(-3.9, 1.7, -5.2)], ["b", Vector3(4.0, 1.9, 5.0)], ["s", Vector3(-7.0, 1.0, 0)]]:
 			cam.position = v[1]; cam.look_at(Vector3(0, 0.55, 0))
@@ -26,7 +27,7 @@ func _init() -> void:
 		if "eye" in OS.get_environment("EYE"):
 			var c = load("res://scripts/vehicle.gd").new(); c.spec = load("res://scripts/data.gd").VEHICLES[m]; c.kind = "car"; c.model = m
 			cam.position = c.eye(0); cam.rotation = Vector3.ZERO; cam.fov = 78; cam.near = 0.05
-			for k in n.get_children(): if k.mesh.get_surface_count() == 1 and k.mesh.surface_get_material(0) == load("res://scripts/carsmith.gd").mat("glass"): k.visible = false
+			for k in n.get_children(): if k.get_meta("nm", "") == "glass": k.visible = false
 			for i in 3: await process_frame
 			root.get_texture().get_image().save_png("%s/car_%s_e.png" % [a[0], m]); cam.fov = 40; c.free()
 		n.free()
