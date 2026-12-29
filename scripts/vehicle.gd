@@ -90,12 +90,14 @@ static var lock := Mutex.new()
 static var ready_made := {}
 static var asked := {}
 static var jobs: Array = []
+static var coming := {} # realistic cars on their way from the disk, put together one at a time in tidy()
 static func prepare(list: Array, f := 0) -> void:
 	Kit.material()
 	for n in ["paint", "trim", "metal", "light", "glass"]: Carsmith.mat(n)
 	for m in list:
 		var k := key(m, f)
 		if meshes.has(k) or asked.has(k): continue
+		if Realcar.has(m): Realcar.prepare(m); coming[k] = [m, f]; continue
 		asked[k] = true
 		jobs.append(WorkerThreadPool.add_task(func(): var b := _build(m, f); lock.lock(); ready_made[k] = b; lock.unlock()))
 static func is_ready(m: String, f := 0) -> bool:
@@ -105,6 +107,11 @@ static func is_ready(m: String, f := 0) -> bool:
 	return y
 static func tidy(all := false) -> void:
 	while not jobs.is_empty() and (all or WorkerThreadPool.is_task_completed(jobs[0])): WorkerThreadPool.wait_for_task_completion(jobs.pop_front())
+	if all: coming.clear()
+	for k in coming.keys():
+		var e: Array = coming[k]
+		if meshes.has(k): coming.erase(k)
+		elif Realcar.is_loaded(e[0]): coming.erase(k); warm(e[0], e[1]); break
 
 func setup(v: Dictionary) -> void:
 	vid = v.id

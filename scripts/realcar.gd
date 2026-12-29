@@ -42,9 +42,17 @@ static func glass(m: String) -> ShaderMaterial:
 		var r := ShaderMaterial.new(); r.shader = load("res://shaders/carglass.gdshader"); r.set_shader_parameter("dark", S[m].get("dark", 0.40)); mats[k] = r
 	return mats[k]
 
+static func path(m: String) -> String: return "res://assets/cars/%s.glb" % S[m].file
+
+## Starts loading a car in the background. Only the engine's own loader may do this: two threads calling load() on these files can lock the game up.
+static func prepare(m: String) -> void:
+	if not scenes.has(S[m].file) and ResourceLoader.load_threaded_get_status(path(m)) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(path(m))
+static func is_loaded(m: String) -> bool: return scenes.has(S[m].file) or ResourceLoader.load_threaded_get_status(path(m)) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+## Main thread only.
 static func build(m: String, col: Color) -> Dictionary:
 	var f: String = S[m].file
-	if not scenes.has(f): scenes[f] = load("res://assets/cars/%s.glb" % f)
+	if not scenes.has(f): scenes[f] = ResourceLoader.load_threaded_get(path(m)) if ResourceLoader.load_threaded_get_status(path(m)) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED] else load(path(m))
 	var root: Node = scenes[f].instantiate(); var out := {}
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var me: ArrayMesh = n.mesh.duplicate() # the paint belongs to the mesh, and each colour has its own
