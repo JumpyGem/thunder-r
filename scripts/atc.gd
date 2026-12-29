@@ -255,12 +255,12 @@ func _plane(P: Vector3, _dt: float) -> void:
 			if l.y > -281.0: state = "taxi"; path = route_out(l)
 			if not veh.on_ground and alt > 20: state = "away"
 		"lineup":
-			hint = "Turn on to the runway, then hold W. It lifts off by itself" if Player.easy else "Line up, hold Space for the brakes, then full power with W"
-			if sp > 25 and not Player.easy: hint = ("Push the mouse forward at %d knots" if Player.invert_y else "Pull the mouse back at %d knots") % roundi(Flight.rotate_speed(Flight.spec(veh.model)) * 1.94)
+			hint = "Turn on to the runway, then hold W. It lifts off by itself" if Player.gyro < 4 else "Line up, hold Space for the brakes, then full power with W"
+			if sp > 25 and Player.gyro == 4: hint = ("Push the mouse forward at %d knots" if Player.invert_y else "Pull the mouse back at %d knots") % roundi(Flight.rotate_speed(Flight.spec(veh.model)) * 1.94)
 			if not veh.on_ground and alt > 12: state = "climb"; path = PackedVector2Array()
 			elif l.y > -275.0: state = "idle"; path = PackedVector2Array()
 		"climb":
-			hint = "Climb straight ahead" if Player.easy else "Climb straight ahead   G gear up   F flaps up"
+			hint = "Climb straight ahead" if Player.gyro < 4 else "Climb straight ahead   G gear up   F flaps up"
 			if alt > 160: say("good take-off. You are clear to go where you like. Call me when you are inbound."); state = "away"
 			elif veh.on_ground and sp < 20: state = "idle"
 		"away":
@@ -332,7 +332,7 @@ func _steer(P: Vector3) -> String:
 	return "%s heading %03d and %s %d feet." % ["continue on" if absf(df) < 0.15 else ("turn right" if df > 0 else "turn left"), h, "descend to" if now > 60 else ("climb to" if now < -60 else "stay at"), y]
 
 func _final(P: Vector3, l: Vector2, alt: float, sp: float) -> void:
-	if Player.easy: hint = "Leave the mouse alone and it lines up and lands   Y  Go around"
+	if Player.gyro < 4: hint = "Leave the mouse alone and it lines up and lands   Y  Go around"
 	else: hint = "Gear down (G), flaps down (F), aim for %d knots" % _ref() if not veh.air.get("gear", true) or veh.air.get("flap", 2) < 2 else "Keep the round marker on the start of the runway   Y  Go around"
 	var a := l.x * dir + AIM # metres past the touchdown point
 	var s := (l.y + 330.0) * dir # right of the centre line is positive

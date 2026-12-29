@@ -564,7 +564,7 @@ func _fly(inp: Dictionary, dt: float, th: float, fuel: float) -> void:
 	else: throttle = clampf(throttle + th * dt * 0.5, 0, 1)
 	air.thr = move_toward(air.thr, throttle, dt / d.spool)
 	var stick := Vector2(clampf(inp.mx, -1, 1), clampf(inp.my, -1, 1))
-	self.stick = stick
+	self.stick = stick; air.gyro = inp.get("gyro", 3)
 	var wnd := Flight.wind(G.s.day, G.s.hour, G.s.weather)
 	var sn := stance(global_position, _yaw())
 	var gy: float = sn[0]

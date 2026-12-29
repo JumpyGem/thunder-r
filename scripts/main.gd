@@ -41,7 +41,7 @@ var pad: Pad
 var make_us := 0
 
 const KEYS := {"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "mark": KEY_Z, "swap": KEY_K, "jump": KEY_SPACE, "run": KEY_SHIFT, "crouch": KEY_CTRL, "use": KEY_E, "reload": KEY_R, "phone": KEY_TAB, "menu": KEY_ESCAPE, "slot1": KEY_1, "slot2": KEY_2, "slot3": KEY_3,
-	"grenade": KEY_G, "bandage": KEY_H, "torch": KEY_F, "camera": KEY_C, "talk": KEY_V, "radio": KEY_B, "map": KEY_M, "look": KEY_ALT, "chat": KEY_T, "tower": KEY_Y, "field": KEY_O, "flare": KEY_X, "prone": KEY_X, "today": KEY_J, "squad": KEY_Q, "bag": KEY_I, "help": KEY_F1, "freelook": KEY_L}
+	"grenade": KEY_G, "bandage": KEY_H, "torch": KEY_F, "camera": KEY_C, "talk": KEY_V, "radio": KEY_B, "map": KEY_M, "look": KEY_ALT, "chat": KEY_T, "tower": KEY_Y, "field": KEY_O, "flare": KEY_X, "prone": KEY_X, "today": KEY_J, "squad": KEY_Q, "bag": KEY_I, "help": KEY_F1, "freelook": KEY_L, "gyro": KEY_N}
 
 func _enter_tree() -> void:
 	for a in KEYS:

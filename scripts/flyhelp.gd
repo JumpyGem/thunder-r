@@ -17,6 +17,17 @@ static func runway(p: Vector3, f2: Vector2) -> Dictionary:
 		return {"off": (l.y + 330) * sg, "dir": d * sg}
 	return {}
 
+## Gear and flaps look after themselves until the pilot touches them.
+static func wheels(v: Vehicle, final: bool) -> void:
+	var a := v.air
+	if a.is_empty() or a.get("man", false): return
+	var d := Flight.spec(v.model); var vel: Vector3 = a.v; var sp := maxf(vel.length(), 1.0); var ref := Flight.stall(d, 2) * 1.3
+	var agl := v.global_position.y - W.height(Vector2(v.global_position.x, v.global_position.z))
+	var landing: bool = final or a.gear and vel.y < 1.0 and agl < 250 and v.throttle < 0.6 or agl < 150 and vel.y < -0.5 and sp < ref * 1.3 and v.throttle < 0.5
+	if landing: a.gear = true
+	elif agl > 40 and vel.y > 1.0: a.gear = false
+	a.flap = 2 if landing and sp < ref * 1.7 else (1 if agl < 60 or sp < Flight.stall(d, 0) * (1.3 if a.flap == 0 else 1.45) else 0)
+
 ## keys: {throttle, steer, brake, roll}. roll is A and D in the air: right is positive, and it goes right over for as long as it is held.
 ## aim is (heading, climb) in radians. Returns the controls, plus "aim" as it should now be.
 static func fly(v: Vehicle, aim: Vector2, idle: float, keys: Dictionary, atc: Atc, dt: float) -> Dictionary:
@@ -55,12 +66,7 @@ static func fly(v: Vehicle, aim: Vector2, idle: float, keys: Dictionary, atc: At
 	var ref := Flight.stall(d, 2) * 1.3
 	var final: bool = atc.veh == v and atc.state == "final"
 	a.hands = 6.0 if absf(keys.throttle) > 0.1 else maxf(0.0, a.get("hands", 0.0) - dt)
-	# gear and flaps look after themselves until the pilot touches them
-	if not a.get("man", false):
-		var landing: bool = final or a.gear and vel.y < 1.0 and agl < 250 and v.throttle < 0.6 or agl < 150 and vel.y < -0.5 and sp < ref * 1.3 and v.throttle < 0.5
-		if landing: a.gear = true
-		elif agl > 40 and vel.y > 1.0: a.gear = false
-		a.flap = 2 if landing and sp < ref * 1.7 else (1 if agl < 60 or sp < Flight.stall(d, 0) * (1.3 if a.flap == 0 else 1.45) else 0)
+	wheels(v, final)
 	# on the last stretch with the mouse left alone, line up and follow the glide path
 	if final and idle > 1.2 and absf(keys.steer) < 0.1:
 		var l := atc.local(p)

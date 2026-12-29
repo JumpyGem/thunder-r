@@ -68,19 +68,23 @@ static func step(d: Dictionary, st: Dictionary, b: Basis, stick: Vector2, rud: f
 	st.aoa = aoa
 	# what the flight computer asks of the wing: enough lift to hold the path, plus whatever the pilot pulls
 	var hold := clampf(u.y, -1.0, 1.0)
+	var gyro: int = st.get("gyro", 3) # 2 levels itself when you let go, 3 only steadies, 4 does nothing at all
 	var level := sqrt(maxf(0.0, 1.0 - f.y * f.y))
 	var bank_help := clampf(1.0 / maxf(hold, 0.45), 1.0, 1.7) if hold > 0.2 else 1.0
 	var want: float = level * (hold if hold <= 0.2 else clampf(level / maxf(hold, 0.6), 0.0, 1.7))
+	if gyro == 4: want = 1.0 # the tail is trimmed for level flight and knows nothing about which way is up
+	elif gyro == 2 and stick.length() < 0.08 and u.y > 0.3 and not st.stalled: want -= clampf(f.y * 2.5, -1.0, 1.0)
 	want += stick.y * (d.gmax - 1.0 if stick.y > 0 else maxf(2.2, push(d) * 1.3))
 	want = clampf(want, -maxf(1.8, push(d)), d.gmax)
 	if st.has("ask"): want = clampf(st.ask, -push(d), d.gmax); st.erase("ask") # easy flying says exactly how many G it wants
-	var need: float = clampf((want * d.m * G0 / maxf(qs, 1.0) - fl[0]) / d.cla, -d.amax * 0.6, d.amax * (1.12 if stick.y > 0.85 else 0.96))
+	var need: float = clampf((want * d.m * G0 / maxf(qs, 1.0) - fl[0]) / d.cla, -d.amax * 0.6, d.amax * ((1.12 if stick.y > 0.85 else 0.96) if gyro < 4 else 1.3))
 	var path: float = (st.v - st.get("v0", st.v)).dot(u) / maxf(dt * sp, 0.001) # how fast the path itself is bending
 	st.v0 = st.v
 	var pr := clampf((need - aoa) * 3.2 + clampf(path, -0.6, 0.6), -d.pitch, d.pitch) * auth
 	pr -= clampf(aoa, -0.6, 0.6) * (1.0 - auth) * 0.8 # too slow to steer: the nose drops towards the way it is falling
 	var rr: float = stick.x * d.roll * auth
-	if absf(stick.x) < 0.04 and u.y > 0 and absf(r.y) < 0.1: rr = r.y * 1.2 # settles level from a slight tilt
+	if gyro == 2 and stick.length() < 0.08: rr = clampf(atan2(r.y, u.y) * 1.3, -1.1, 1.1) * auth # rolls back to level from anywhere
+	elif gyro < 4 and absf(stick.x) < 0.04 and u.y > 0 and absf(r.y) < 0.1: rr = r.y * 1.2 # settles level from a slight tilt
 	if st.stalled: rr += sin(Time.get_ticks_msec() * 0.004) * 0.35 * d.roll * 0.4
 	var yr: float = rud * d.yaw * auth + slip * 1.6
 	var lag: float = 1.0 - exp(-dt / d.lag)

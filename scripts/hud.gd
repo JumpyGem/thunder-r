@@ -1167,11 +1167,11 @@ func _settings() -> void:
 	var c2 := CheckButton.new(); c2.text = "Steering help (cars follow the bend when you let go of A and D)"; c2.button_pressed = Vehicle.assist; c2.toggled.connect(func(v): Vehicle.assist = v); body.add_child(c2)
 	var c6 := CheckButton.new(); c6.text = "Loose tyres (fast cars slide if you floor it in a bend)"; c6.button_pressed = Vehicle.loose; c6.toggled.connect(func(v): Vehicle.loose = v); body.add_child(c6)
 	var h8 := row(); label("Planes", h8)
-	options(["Simple: calm mouse, looks after its own speed", "Quick: the same, but twitchier and steeper", "Real: you work the stick yourself"], 2 if not Player.easy else (0 if Player.simple else 1), func(i): Player.easy = i < 2; Player.simple = i == 0; _show(), h8)
+	options(["Full gyro: flies to the ring, stays level", "Strong gyro: the same, quicker and steeper", "Medium gyro: mouse moves the flaps, levels when you let go", "Light gyro: mouse moves the flaps, only steadies", "Gyro off: nothing helps you"], Player.gyro, func(i): Player.set_gyro(i); _show(), h8)
 	var h7 := row(); label("Helicopters", h7)
 	options(["Real: no limits, you can loop and crash", "Easy: stays level and dodges things", "Keys only"], 2 if not Player.tilt else (0 if Player.sim else 1), func(i): Player.tilt = i < 2; Player.sim = i == 0, h7)
 	if not Player.easy:
-		var c3 := CheckButton.new(); c3.text = "Realistic flying: pull the mouse back to go down, push forward to climb"; c3.button_pressed = Player.invert_y; c3.toggled.connect(func(v): Player.invert_y = v); body.add_child(c3)
+		var c3 := CheckButton.new(); c3.text = "Planes: push the mouse forward to climb (off: pull it back to climb)"; c3.button_pressed = Player.invert_y; c3.toggled.connect(func(v): Player.invert_y = v); body.add_child(c3)
 	var c4 := CheckButton.new(); c4.text = "Tower speaks out loud (uses your computer's own voice)"; c4.button_pressed = Atc.speak; c4.toggled.connect(func(v): Atc.speak = v); body.add_child(c4)
 	button("Full screen on or off", func(): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN))
 	if G.is_host:
@@ -1294,7 +1294,7 @@ class Overlay extends Control:
 		# bottom right: weapon or vehicle
 		if p.veh and p.seat == 0 and p.ride_t < 14.0:
 			var tip: String = {"car": "W go   S brake   A D steer   Space + A D drift   Space + W burnout   C change view", "bike": "W go   S brake   A D steer   C change view", "tank": "W S drive   A D turn   Mouse aim   Click fire   1 2 change weapon   C change view",
-				"heli": "Mouse points the nose   W S pitch   A D roll   Space Ctrl power   Shift hover   L look around   C view" if p.chopping() else "Mouse tilts it (back is nose down)   W cruise   S slow   Space up   Ctrl down   Shift hover   Right click aim" if Player.tilt else "Hold Space to go up   Ctrl down   W S forward and back   A D turn   1 2 3 weapons   X flares", "jet": "W faster   S slower   Mouse points where to fly   Shift level out   A D roll   L look   Click fire   X flares   Y tower" if Player.easy else "W S power   %s   A D or mouse sideways to roll   Arrows tail   Space brakes   G gear   F flaps   L look around   C cockpit   Y tower"}[p.veh.kind]
+				"heli": "Mouse points the nose   W S pitch   A D roll   Space Ctrl power   Shift hover   L look around   C view" if p.chopping() else "Mouse tilts it (back is nose down)   W cruise   S slow   Space up   Ctrl down   Shift hover   Right click aim" if Player.tilt else "Hold Space to go up   Ctrl down   W S forward and back   A D turn   1 2 3 weapons   X flares", "jet": "W faster   S slower   Mouse points where to fly   Shift level out   A D roll   N gyro   L look   Click fire   X flares   Y tower" if Player.easy else "W S power   %s   A D or mouse sideways to roll   Arrows tail   Space brakes   N gyro   L look around   C cockpit   Y tower"}[p.veh.kind]
 			if p.veh.kind == "jet" and not Player.easy: tip = tip % ("Mouse forward to climb" if Player.invert_y else "Mouse back to climb")
 			if p.veh.kind == "jet" and p.veh.on_ground: tip = tip.replace("A D roll", "A D steer").replace("A D or mouse sideways to roll   Arrows tail", "A D steer")
 			if Pad.on: tip = Pad.TIPS[p.veh.kind]
