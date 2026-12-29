@@ -59,6 +59,10 @@ def plate(outer, holes=(), t=0.02, bev=0.004, f=None, cuts=(), m="paint", part="
         for v in vals:
             no = Vector((1, 0, 0)) if ax == 'u' else Vector((0, 1, 0))
             bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=no * v, plane_no=no, dist=1e-6)
+    if m in ("paint", "paint2") and f: # an even net of points, so that light runs smoothly over big panels
+        for ax in (0, 1):
+            lo = min(v.co[ax] for v in bm.verts); hi = max(v.co[ax] for v in bm.verts); no = Vector((1, 0, 0)) if ax == 0 else Vector((0, 1, 0))
+            for k in range(math.ceil(lo / 0.09), math.floor(hi / 0.09) + 1): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=no * (k * 0.09 + 0.0013), plane_no=no, dist=1e-6)
     # Put every face the right way out while the shape is still flat, then allow for f turning it inside out.
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update()
     bad = [q for q in bm.faces if abs(q.normal.z) > 0.9 and q.normal.z * q.calc_center_median().z < 0]
@@ -154,3 +158,49 @@ def picture(path, eye, look, lens=50, size=(1600, 900), samples=48):
         bpy.ops.mesh.primitive_plane_add(size=60); g = bpy.context.object; g.data.materials.append(mat("floor", (0.12, 0.12, 0.12), 0.7))
     c = bpy.data.cameras.new("c"); c.lens = lens; co = bpy.data.objects.new("c", c); s.collection.objects.link(co); co.location = eye; co.rotation_euler = (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_euler(); s.camera = co
     s.view_settings.view_transform = 'AgX'; s.render.resolution_x, s.render.resolution_y = size; s.render.filepath = path; s.render.image_settings.file_format = 'JPEG'; bpy.ops.render.render(write_still=True)
+
+IDS = ["paint", "plastic", "rubber", "steel", "bright", "red", "amber", "seat", "under", "rim", "canvas", "plate", "lens", "lamp", "paint2", "leather", "screen", "gloss", "caliper", "carbon", "glass", "tint"]
+def finish_car(out, origins={}, gone=("glass",)):
+    """Like finish(), but every part becomes one surface. Vertex colour red says which material (see IDS and shaders/car.gdshader), green is how open to the sky it is."""
+    import numpy as np
+    sc = bpy.context.scene; done = []; tri = 0
+    for name, obs in parts.items():
+        for o in obs:
+            me = o.data; ca = me.color_attributes.new("Col", 'BYTE_COLOR', 'CORNER'); ks = [IDS.index("lamp" if name == "lamps" and m.name == "lens" else m.name) * 10 / 255 for m in me.materials]
+            a = np.ones(len(me.loops) * 4, dtype=np.float32); mi = np.empty(len(me.polygons), dtype=np.int32); me.polygons.foreach_get("material_index", mi); lt = np.empty(len(me.polygons), dtype=np.int32); me.polygons.foreach_get("loop_total", lt)
+            a[0::4] = np.repeat(np.array(ks)[mi], lt); a[2::4] = 0.0; ca.data.foreach_set("color", a)
+    if "lamps" in parts: parts["hull"] += parts.pop("lamps")
+    one = bpy.data.materials.new("car"); one.use_nodes = True
+    def join(obs):
+        if len(obs) > 1:
+            with bpy.context.temp_override(active_object=obs[0], object=obs[0], selected_objects=obs, selected_editable_objects=obs): bpy.ops.object.join()
+        return obs[0]
+    for name, obs in parts.items():
+        a = [o for o in obs if not o.get("keep")]; b = [o for o in obs if o.get("keep")]
+        if a: # evens out the light on everything except bodywork, which brings its own
+            o = join(a); w = o.modifiers.new("w", 'WEIGHTED_NORMAL'); w.keep_sharp = True; me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.clear(); o.data = me; b = [o] + b
+        o = join(b); o.name = name; o.data.name = name; me = o.data; me.materials.clear(); me.materials.append(one)
+        for p in me.polygons: p.material_index = 0
+        done.append(o)
+    # light reaching each corner, with the glass out of the way and the road underneath
+    bpy.ops.mesh.primitive_plane_add(size=30); fl = bpy.context.object; sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.cycles.device = 'CPU'
+    if not sc.world: sc.world = bpy.data.worlds.new("w")
+    sc.world.light_settings.distance = 1.2
+    for o in done: o.hide_render = o.name in gone
+    for o in done:
+        me = o.data
+        if o.name not in gone:
+            ao = me.color_attributes.new("AO", 'FLOAT_COLOR', 'CORNER'); me.color_attributes.active_color = ao
+            for q in bpy.context.selected_objects: q.select_set(False)
+            o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
+            n = len(me.loops); a = np.empty(n * 4, dtype=np.float32); b = np.empty(n * 4, dtype=np.float32); ao = me.color_attributes["AO"]; ao.data.foreach_get("color", a); c = me.color_attributes["Col"]; c.data.foreach_get("color", b)
+            v = np.empty(n, dtype=np.int32); me.loops.foreach_get("vertex_index", v); s = np.zeros(len(me.vertices)); w = np.zeros(len(me.vertices)); np.add.at(s, v, a[0::4]); np.add.at(w, v, 1); b[1::4] = np.clip(0.35 * a[0::4] + 0.65 * (s / np.maximum(w, 1))[v], 0, 1)
+            c.data.foreach_set("color", b); me.color_attributes.remove(me.color_attributes["AO"])
+        me.color_attributes.active_color = me.color_attributes["Col"]; me.color_attributes.render_color_index = 0
+    bpy.data.objects.remove(fl)
+    for o in done:
+        org = Vector(origins.get(o.name, (0, 0, 0))); o.data.transform(Matrix.Translation(-org)); o.location = org; me = o.data
+        while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])
+        me.calc_loop_triangles(); tri += len(me.loop_triangles)
+    print("TOTAL", tri)
+    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True, export_tangents=False, export_texcoords=False, export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True, export_materials='NONE')

@@ -73,8 +73,8 @@ func _init() -> void:
 		var st: Vector2 = pth[30]; var d: Vector2 = pth[31] - pth[30]
 		P.veh.global_position = W.at(st, 0.5); P.veh.rotation = Vector3(0, atan2(-d.x, -d.y), 0)
 		await wait(1.5)
-		Input.action_press("fwd"); await wait(5); Input.action_release("fwd")
-		check(P.veh.speed > 15, "drives: %.0f mph" % (P.veh.speed * 2.237))
+		Input.action_press("fwd"); var top := 0.0; for i in 20: await wait(0.25); top = maxf(top, P.veh.speed) # the fastest it went, as it may bump into traffic later on
+		Input.action_release("fwd"); check(top > 15, "drives: %.0f mph" % (top * 2.237))
 		var gh: float = W.height(Vector2(P.veh.global_position.x, P.veh.global_position.z))
 		check(absf(P.veh.global_position.y - gh) < 1.0, "wheels stay on the ground (%.2f off)" % (P.veh.global_position.y - gh))
 		M.ask_seat(""); await wait(0.2); check(P.veh == null, "got out")
