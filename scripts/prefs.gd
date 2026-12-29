@@ -8,6 +8,7 @@ const KINDS := [["Everything", "Master", "hit"], ["Guns and explosions", "Guns",
 const OF := {"rifle": "Guns", "pistol": "Guns", "sniper": "Guns", "smg": "Guns", "shotgun": "Guns", "heavy": "Guns", "magnum": "Guns", "silenced": "Guns", "boom": "Guns", "step": "Steps", "swing": "Steps", "click": "Steps", "reload": "Steps", "thunder": "Weather", "rain": "Weather", "siren": "Sirens"}
 const FILE := "user://settings.cfg"
 static var vol := {}
+static var mine := {}   # how the player looks, from the character editor
 
 static func setup() -> void:
 	for k in KINDS:
@@ -18,6 +19,8 @@ static func setup() -> void:
 		for k in vol.keys(): vol[k] = clampf(float(c.get_value("sound", k, 1.0)), 0, 1)
 		Vehicle.assist = c.get_value("play", "assist", true); Vehicle.loose = c.get_value("play", "loose", true); Player.invert_y = c.get_value("play", "backdown", true)
 		Player.easy = c.get_value("play", "easy", true); Player.simple = c.get_value("play", "simple", true); Player.tilt = c.get_value("play", "tilt", true); Player.sim = c.get_value("play", "sim", true); Pad.speed = c.get_value("play", "padspeed", 1.0); Pad.flip = c.get_value("play", "padflip", false); Pad.rumble = c.get_value("play", "rumble", true); Atc.speak = c.get_value("play", "speak", true)
+		var lk = c.get_value("me", "look", {}); mine = Looks.clean(lk) if lk is Dictionary else {}
+		Look.quality = clampi(int(c.get_value("look", "quality", -1)), -1, 2)
 	for k in vol: set_volume(k, vol[k])
 
 static func bus(sound: String) -> String: return OF.get(sound, "Alerts")
@@ -35,7 +38,9 @@ static func apply(main: Node) -> void:
 	if c.load(FILE) == OK: main.player.sens = c.get_value("play", "sens", main.player.sens); main.voice.open_mic = c.get_value("play", "mic", false)
 
 static func save(main: Node) -> void:
-	var c := ConfigFile.new()
+	var c := ConfigFile.new(); c.load(FILE) # keeps what is not changed here
 	for k in vol: c.set_value("sound", k, vol[k])
-	for p in [["assist", Vehicle.assist], ["loose", Vehicle.loose], ["backdown", Player.invert_y], ["easy", Player.easy if School.was_easy == null else School.was_easy], ["simple", Player.simple], ["tilt", Player.tilt], ["sim", Player.sim], ["padspeed", Pad.speed], ["padflip", Pad.flip], ["rumble", Pad.rumble], ["speak", Atc.speak], ["sens", main.player.sens], ["mic", main.voice.open_mic]]: c.set_value("play", p[0], p[1])
+	for p in [["assist", Vehicle.assist], ["loose", Vehicle.loose], ["backdown", Player.invert_y], ["easy", Player.easy if School.was_easy == null else School.was_easy], ["simple", Player.simple], ["tilt", Player.tilt], ["sim", Player.sim], ["padspeed", Pad.speed], ["padflip", Pad.flip], ["rumble", Pad.rumble], ["speak", Atc.speak]]: c.set_value("play", p[0], p[1])
+	if main.player: c.set_value("play", "sens", main.player.sens); c.set_value("play", "mic", main.voice.open_mic) # there is no player yet on the title screen
+	c.set_value("look", "quality", Look.quality); c.set_value("me", "look", mine)
 	c.save(FILE)

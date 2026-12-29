@@ -1,0 +1,26 @@
+# How the code works
+
+Made with Godot 4.5.1. About 20,000 lines of GDScript in `scripts/` and about 100 test and picture scripts in `tests/`. Almost every model is built by code.
+
+- **Who builds what:** `kit.gd` (basic shapes, furniture), `gunsmith.gd` and `newguns.gd` (guns, arms), `carsmith.gd` and `roadsmith.gd` (cars, bikes, lorries), `milsmith.gd`, `jetsmith.gd` and `helismith.gd` (military vehicles, jets, helicopters), `person.gd`, `buildings.gd`, `basekit.gd`, `scenery.gd`, `terrain.gd`.
+- **Named parts matter.** `vehicle.gd` moves parts by name: `w0` to `w5` wheels, `turret`, `barrel`, `rotor`, `tail`, `gear`, `flame`, `canopy`, `mid`, `seat0`, `seat1`, `sw`, `glass`, `m0` onwards missiles, `p0` to `p3` propellers, `k0` onwards tank track wheels, `bar_r` and `bar_b` siren lights. New models need the same parts in the right places.
+- **Directions and size:** metres, forward is -Z, up is +Y. Gun barrels point to -Z. Line new guns up with the sight height in `gunsmith.gd`.
+- **Realistic guns and arms:** `realguns.gd` uses the models in `assets/guns`, with the magazine, slide and lamp as separate pieces. `art/blender/guns.py` makes seven of them from the asset pack, `art/blender/arsenal.py` models the M249, SCAR-H, P90, M82, Desert Eagle and sword, and `art/arms_out.gd` cuts the arms out of the soldier. `gunsmith.gd` still makes the loose rounds and silencers.
+- **Realistic soldiers:** `art/people_out.gd` splits the asset pack's soldiers into kit pieces in `assets/people` and gives them elbows and wrists. `soldier.gd` puts the pieces, body type and height together on a skeleton, and `person.gd` still decides the poses. `tests/peopleview.gd` and `tests/herosoldier.gd` take pictures.
+- **Realistic world:** `look.gd` holds the materials and the Low, Medium and High settings. `scenery.gd` runs the sky, `terrain.gd` the land and trees, and `grass.gd` the grass near the player. The shaders are in `shaders/`. `art/blender/trees.py` models the plants and `art/world_assets.gd` shrinks the ground and wall textures. `tests/world.gd` takes pictures of any place, and `tests/speed.gd` measures frames a second.
+- **Faces and hair:** `art/blender/heads.py` turns the scanned heads into game heads, `art/blender/hair.py` grows the hairstyles, and `art/heads_out.gd` packs both. `face.gd` builds a head; the face sliders are worked out in `shaders/face.gdshaderinc`.
+- **Looks and gear:** `looks.gd` holds every choice, the looks people get if nobody has chosen, and how much damage each piece of gear stops. `Looks.clean` checks looks that arrive from other computers, so add new choices there too. `wardrobe.gd` is the character editor. A player's own look is kept in their settings file and sent to the host as the action `look`. Tests: `tests/looks.gd`, and `tests/wardrobe.gd` for pictures.
+- **Hitboxes** are separate from looks. Tyres touch the ground, and people fit the seats.
+- **The host is in charge** of the world (`game.gd`, `main.gd`), and friends send requests to it.
+- **Saves:** changing what is stored needs a new save version that still opens older saves.
+
+## Running it
+
+- `godot --headless --import` after adding files. Twice when there is a new `class_name`.
+- `./run.sh 100 --headless --fixed-fps 60 -s tests/play.gd` runs a test. Look for `FAILS: 0`. `LINES_MAX=300` shows more. Some tests need settings: see the top of the file.
+- Good ones after changing models: `check_guns`, `check_world`, `check_buildings`, `cars_all`, `drive`, `drift`, `look`, `simple`, `chopper`, `play`, and `duo_host` with `duo_client`.
+
+## Releasing
+
+Every push to `main` builds the game, tries it on Windows and releases it to players. Work on a branch and open a pull request: that gets the same build and try-out, without a release.
+The launcher's picture and icon are drawn by `tools/launcher_art`: `godot --path tools/launcher_art -s go.gd`, then copy `back.jpg` to `launcher/` and `icon_new.png` to `launcher/winres/icon.png`.

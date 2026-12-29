@@ -4,15 +4,15 @@ extends RefCounted
 ## Built from side outlines with bevelled, worn edges plus turned (round) parts.
 
 ## Height of the sight line and how far the gun sits from the eye when aiming.
-const SIGHT := {"M4A1": [0.105, -0.2], "AK-47": [0.0795, -0.24], "MP5": [0.083, -0.24], "M249": [0.1, -0.24], "M24": [0.080, -0.2], "M9": [0.0425, -0.42], "Glock 17": [0.0405, -0.42], "Sword": [0.0, -0.5],
-	"SCAR-H": [0.0985, -0.23], "P90": [0.123, -0.2], "M1014": [0.0725, -0.26], "M82": [0.0945, -0.2], "Desert Eagle": [0.0535, -0.44]}
+const SIGHT := {"M4A1": [0.0665, -0.2], "AK-47": [0.0435, -0.24], "MP5": [0.0665, -0.22], "M249": [0.1035, -0.24], "M24": [0.078, -0.2], "M9": [0.0235, -0.42], "Glock 17": [0.0235, -0.42], "Sword": [0.0, -0.5],
+	"SCAR-H": [0.1, -0.23], "P90": [0.132, -0.2], "M1014": [0.061, -0.24], "M82": [0.1065, -0.2], "Desert Eagle": [0.0535, -0.44]}
 const HIP := {"M4A1": Vector3(0.115, -0.155, -0.33), "AK-47": Vector3(0.115, -0.145, -0.34), "MP5": Vector3(0.115, -0.15, -0.34), "M249": Vector3(0.135, -0.185, -0.36), "M24": Vector3(0.12, -0.165, -0.36), "M9": Vector3(0.11, -0.125, -0.4), "Glock 17": Vector3(0.11, -0.125, -0.4), "Sword": Vector3(0.26, -0.28, -0.5),
 	"SCAR-H": Vector3(0.115, -0.155, -0.33), "P90": Vector3(0.12, -0.165, -0.34), "M1014": Vector3(0.12, -0.15, -0.34), "M82": Vector3(0.145, -0.185, -0.33), "Desert Eagle": Vector3(0.11, -0.13, -0.42)}
 ## Where the bullet leaves: z and height.
-const MUZ := {"M4A1": [-0.505, 0.028], "AK-47": [-0.572, 0.012], "MP5": [-0.375, 0.022], "M249": [-0.605, 0.034], "M24": [-0.601, 0.022], "M9": [-0.142, 0.0195], "Glock 17": [-0.1245, 0.0205],
-	"SCAR-H": [-0.548, 0.03], "P90": [-0.245, 0.03], "M1014": [-0.56, 0.036], "M82": [-0.815, 0.026], "Desert Eagle": [-0.166, 0.024]}
+const MUZ := {"M4A1": [-0.56, 0.0], "AK-47": [-0.483, 0.0], "MP5": [-0.32, 0.0], "M249": [-0.605, 0.034], "M24": [-0.726, 0.0], "M9": [-0.147, 0.003], "Glock 17": [-0.147, 0.003],
+	"SCAR-H": [-0.548, 0.03], "P90": [-0.245, 0.03], "M1014": [-0.53, 0.0], "M82": [-0.815, 0.026], "Desert Eagle": [-0.166, 0.024]}
 const LOUD := ["M1014", "M82", "Desert Eagle", "Sword"]   # nothing fits on the end of these
-const TRAVEL := {"M9": 0.036, "Glock 17": 0.036, "Desert Eagle": 0.042, "AK-47": 0.055, "SCAR-H": 0.05, "P90": 0.03, "M1014": 0.05, "M82": 0.07, "M24": 0.075}
+const TRAVEL := {"M9": 0.036, "Glock 17": 0.036, "Desert Eagle": 0.042, "AK-47": 0.055, "SCAR-H": 0.05, "P90": 0.03, "M1014": 0.07, "M82": 0.07, "M24": 0.075}
 const FINISHES := {"Standard": 0, "Midnight and gold": 1500, "Solid gold": 5000, "Chrome": 1200, "Crimson": 900, "Desert": 600, "Arctic": 600, "Woodland camo": 800}
 
 static var cache := {}
@@ -27,8 +27,8 @@ var hq := false                  # rounded edges, for the gun in your own hands
 var fin := ""                    # paint
 var only := ""                   # build just this piece, or everything when empty
 ## Where the free hand takes hold of the magazine.
-const MAG := {"M4A1": Vector3(0, -0.16, -0.083), "AK-47": Vector3(0, -0.165, -0.1), "MP5": Vector3(0, -0.16, -0.083), "M249": Vector3(-0.014, -0.15, -0.065), "M24": Vector3(0.0, 0.03, -0.02), "M9": Vector3(0, -0.13, 0.056), "Glock 17": Vector3(0, -0.13, 0.058),
-	"SCAR-H": Vector3(0, -0.16, -0.074), "P90": Vector3(-0.03, 0.07, 0.15), "M1014": Vector3(0, -0.03, -0.01), "M82": Vector3(0, -0.11, -0.056), "Desert Eagle": Vector3(0, -0.135, 0.062)}
+const MAG := {"M4A1": Vector3(0, -0.17, -0.09), "AK-47": Vector3(0, -0.16, -0.1), "MP5": Vector3(0, -0.16, -0.09), "M249": Vector3(-0.014, -0.15, -0.065), "M24": Vector3(0.0, 0.03, -0.02), "M9": Vector3(0, -0.13, 0.066), "Glock 17": Vector3(0, -0.13, 0.066),
+	"SCAR-H": Vector3(0, -0.16, -0.074), "P90": Vector3(-0.035, 0.02, -0.02), "M1014": Vector3(0, -0.03, -0.01), "M82": Vector3(0, -0.11, -0.056), "Desert Eagle": Vector3(0, -0.135, 0.062)}
 
 static func _noise(freq: float, normal: bool, ramp: Gradient = null, bump := 6.0) -> NoiseTexture2D:
 	var t := NoiseTexture2D.new()
@@ -301,6 +301,9 @@ func build(f: int) -> ArrayMesh:
 
 static func _key(w: String, f: int, part: String, fi: String, sil: bool) -> String: return "%s_%d%s%s%s" % [w, f, part, "" if fi == "Standard" else fi, "s" if sil else ""]
 
+## Has a realistic model. The loose rounds for guns loaded one at a time are still made here.
+static func real(w: String, part: String) -> bool: return RealGuns.has(w) and not (part == "mag" and D.WEAPONS[w].get("single", false))
+
 static func _forge(w: String, f: int, part: String, fi: String, sil: bool) -> Gunsmith:
 	var g := Gunsmith.new()
 	g.only = part; g.fin = fi; g.hq = part != ""
@@ -310,6 +313,7 @@ static func _forge(w: String, f: int, part: String, fi: String, sil: bool) -> Gu
 
 static func get_mesh(w: String, f: int, part := "", fi := "", sil := false) -> ArrayMesh:
 	var key := _key(w, f, part, fi, sil)
+	if not cache.has(key) and real(w, part): cache[key] = RealGuns.mesh(w, f, part, fi, sil)
 	if not cache.has(key):
 		lock.lock()
 		var g: Gunsmith = ready_made.get(key); ready_made.erase(key)
@@ -326,6 +330,7 @@ static func prepare(list: Array, f: int, parts := ["body", "mag", "slide"]) -> v
 		for part in parts:
 			var key := _key(e[0], f, part, e[1], e[2])
 			if cache.has(key): continue
+			if real(e[0], part): RealGuns.prepare(e[0], part == ""); continue
 			jobs.append(WorkerThreadPool.add_task(func():
 				var g := _forge(e[0], f, part, e[1], e[2])
 				lock.lock(); ready_made[key] = g; lock.unlock()))
@@ -333,7 +338,7 @@ static func tidy(all := false) -> void:
 	while not jobs.is_empty() and (all or WorkerThreadPool.is_task_completed(jobs[0])): WorkerThreadPool.wait_for_task_completion(jobs.pop_front())
 
 func silencer(w: String) -> void:
-	var z: float = MUZ[w][0]; var y: float = MUZ[w][1]
+	var at: Array = RealGuns.THREAD.get(w, MUZ[w]); var z: float = at[0]; var y: float = at[1]
 	var p: bool = D.WEAPONS[w].slot == 1
 	var r := 0.0152 if p else 0.0178
 	var l := 0.115 if p else 0.15
@@ -346,6 +351,7 @@ func silencer(w: String) -> void:
 # ------------------------------------------------------------ connection check
 ## Where the free hand rests while holding the gun normally.
 static func rest(w: String) -> Vector3:
+	if RealGuns.LEFT.has(w): return RealGuns.rest(w)
 	if w == "M4A1": return Vector3(0, -0.08, -0.242)
 	if CRADLE.has(w): return Vector3(0, CRADLE[w][1], CRADLE[w][0])
 	return Vector3(0, GRIP[w][1] - 0.03, GRIP[w][0])
@@ -703,6 +709,7 @@ func _arm(tip: Vector3, elbow: Vector3, skin: Color, top: Color) -> void:
 
 static func get_arms(w: String, f: int, skin: Color, part := "") -> ArrayMesh:
 	var key := "arms_%s_%d_%s%s" % [w, f, skin.to_html(), part]
+	if not cache.has(key) and RealGuns.has(w) and part != "": cache[key] = RealGuns.arms(w, f, part)
 	if not cache.has(key):
 		var g := Gunsmith.new()
 		g.only = part

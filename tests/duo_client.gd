@@ -13,8 +13,10 @@ func _init() -> void:
 	G = root.get_node("G"); var W = root.get_node("W"); root.disable_3d = true
 	M = load("res://main.tscn").instantiate(); root.add_child(M); await process_frame
 	G.toast.connect(func(t): heard.append(t))
+	load("res://scripts/prefs.gd").mine = {"style": "longcurly", "build": "slim", "gear": [], "hat": "none"}
 	G.join_world("127.0.0.1", "Fern", 0); await until(func(): return M.in_world and M.player.placed, 20); var P = M.player
 	ok(P.placed and G.s.front.posts.size() == 12 and M.front.is_inside_tree(), "joined, and has the war map")
+	ok(await until(func(): return G.s.members.host.get("look", {}).get("style", "") == "fade", 10), "sees how the host made themself look")
 	await until(func(): return heard.any(func(t): return t.begins_with("TANK")), 15)
 	var a: PackedStringArray = heard.filter(func(t): return t.begins_with("TANK"))[0].split(" "); var vid := a[1]
 	P.teleport(Vector3(float(a[2]) - 4.0, float(a[3]) + 0.5, float(a[4]))); await until(func(): return P.placed, 10); await until(func(): return G.m().pos.distance_to(P.global_position) < 2.0, 5); await create_timer(0.8).timeout; M.ask_seat(vid)

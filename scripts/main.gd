@@ -500,7 +500,7 @@ func host_hit(by: String, target: String, vid: String, dmg: float) -> void:
 	if q.is_empty() or q.status != "ok": return
 	var a: Dictionary = G.s.members.get(by, {})
 	if not a.is_empty() and a.id != q.id and a.fac == q.fac: return
-	q.hp -= dmg
+	q.hp -= dmg * (1.0 - Looks.armour(Looks.worn(q.id, q.get("look", {}), q.rank)))
 	if not q.bot: G.send_fx("hurt", {"id": q.id, "by": a.get("pos", q.pos)})
 	if q.bot and not a.is_empty(): ai.attacked(target, by)
 	if q.hp > 0: return

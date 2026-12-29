@@ -13,10 +13,12 @@ func _init() -> void:
 	await process_frame
 	G = root.get_node("G"); var W = root.get_node("W"); G.save_path = "user://duo%d.save" % OS.get_process_id(); root.disable_3d = true
 	M = load("res://main.tscn").instantiate(); root.add_child(M); await process_frame
+	load("res://scripts/prefs.gd").mine = {"style": "fade", "hat": "beret"}
 	G.host_world(true); G.s.auto = false; G.s.hour = 11.0; M.front.next_try = 9999.0; M.airwar.next_raid = 9999.0
 	await until(func(): return M.player.placed, 15); var P = M.player
 	ok(await until(func(): return G.s.members.values().any(func(q): return not q.bot and q.id != "host" and q.on), 25), "friend joined")
 	var f: Dictionary = G.s.members.values().filter(func(q): return not q.bot and q.id != "host")[0]; f.role = "Tank crew"; f.rank = 2; var id: String = f.id
+	ok(await until(func(): return f.get("look", {}).get("style", "") == "longcurly" and f.look.gear == [], 10), "sees how the friend made themself look")
 	var tk: Dictionary = G.s.vehicles.values().filter(func(v): return v.fac == 0 and v.model == "Main battle tank" and not M.occupied(v.id))[0]
 	P.teleport(tk.pos + Vector3(4, 0.4, 0)); await create_timer(0.6).timeout; M.ask_seat(tk.id); await create_timer(0.4).timeout
 	ok(M.seats.get("host", [""])[0] == tk.id and P.ars.guns().size() == 2, "alone in the tank, all guns are mine")

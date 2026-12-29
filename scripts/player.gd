@@ -379,7 +379,7 @@ func _weapon(dt: float, blocked: bool) -> void:
 	var hip: Vector3 = Gunsmith.HIP[weapon]
 	var ads := Vector3(0, -Gunsmith.SIGHT[weapon][0], Gunsmith.SIGHT[weapon][1])
 	view.position = hip.lerp(ads, aim) + Vector3(sin(bob) * 0.008, absf(cos(bob)) * 0.008, 0) * (1.0 - aim * 0.7)
-	view.rotation = Vector3(0.0 if w.slot != 2 else 0.7, 0, 0)
+	view.rotation = Vector3(0.0 if w.slot != 2 else 1.1, 0, 0)
 	_feel(dt, w)
 	if w.slot == 2: view.rotation += Vector3(-sin(swing * PI) * 1.4, sin(swing * PI) * 1.1, 0)
 	if reload > 0:
@@ -444,8 +444,10 @@ func _feel(dt: float, w: Dictionary) -> void:
 	var a := cyc / 0.055
 	var back := clampf(a, 0, 1) - clampf(a - 1.0, 0, 1)
 	if weapon == "M24": back = smoothstep(0.35, 0.55, cyc) - smoothstep(0.7, 0.95, cyc); view.rotation.z += back * 0.1 * (1.0 - aim)
+	if weapon == "M1014": back = smoothstep(0.05, 0.14, cyc) - smoothstep(0.15, 0.27, cyc) # pumped by the left hand
 	if w.mag > 0 and mag.get(weapon, 1) <= 0 and w.slot == 1 and reload <= 0: back = clampf(a, 0, 1) # locks open when empty
 	slide_mi.position.z = far * back
+	if weapon == "M1014" and reload <= 0: left.position.z = far * back
 	if blaze.visible and cyc > 0.035: blaze.visible = false
 
 func _blaze(k: float) -> void:
@@ -469,7 +471,7 @@ func _reload_pose(u: float) -> void:
 	var up := smoothstep(0.0, 0.13, u) * (1.0 - smoothstep(0.86, 1.0, u))
 	var pistol: bool = D.WEAPONS[weapon].slot == 1
 	var hold: Vector3 = Gunsmith.MAG[weapon] - Gunsmith.rest(weapon)
-	var away := Vector3(-0.13, -0.36, 0.1) if weapon != "P90" else Vector3(-0.22, 0.02, 0.16)
+	var away := Vector3(-0.13, -0.36, 0.1) if weapon != "P90" else Vector3(-0.26, -0.20, -0.06)
 	var step := 0
 	if D.WEAPONS[weapon].get("single", false): # rounds go in one at a time from above
 		view.position += Vector3(-0.02, -0.01, 0.0) * up
