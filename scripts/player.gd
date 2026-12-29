@@ -680,9 +680,7 @@ func _view(dt: float) -> void:
 	if veh.parts.has("glass"): veh.parts.glass.visible = third
 	if veh.kind in ["jet", "heli"]:
 		var inside := not third and seat < 2
-		if veh.parts.has("canopy"): veh.parts.canopy.visible = not inside
-		if veh.parts.has("mid"): veh.parts.mid.visible = not inside or seat == 1
-		for i in 2: if veh.parts.has("seat%d" % i): veh.parts["seat%d" % i].visible = not inside or seat != i
+		for nm in ["dash", "dash%d" % seat]: if veh.parts.has(nm): veh.parts[nm].visible = not inside # the detailed one takes its place
 		if inside and not is_instance_valid(pit): pit = Cockpit.new(); veh.add_child(pit); pit.setup(veh, seat); pit.gauges.set_meta("m", main)
 		if is_instance_valid(pit): pit.visible = inside
 		if veh.kind == "jet" and not looking(): yaw = lerpf(yaw, 0.0, minf(1, dt * 6)); pitch = lerpf(pitch, 0.0, minf(1, dt * 6))

@@ -98,6 +98,7 @@ static func prepare(list: Array, f := 0) -> void:
 		var k := key(m, f)
 		if meshes.has(k) or asked.has(k): continue
 		if Realcar.has(m): Realcar.prepare(m); coming[k] = [m, f]; continue
+		if Realair.has(m): Realair.prepare(m); coming[k] = [m, f]; continue
 		asked[k] = true
 		jobs.append(WorkerThreadPool.add_task(func(): var b := _build(m, f); lock.lock(); ready_made[k] = b; lock.unlock()))
 static func is_ready(m: String, f := 0) -> bool:
@@ -111,7 +112,7 @@ static func tidy(all := false) -> void:
 	for k in coming.keys():
 		var e: Array = coming[k]
 		if meshes.has(k): coming.erase(k)
-		elif Realcar.is_loaded(e[0]): coming.erase(k); warm(e[0], e[1]); break
+		elif Realcar.is_loaded(e[0]) if Realcar.has(e[0]) else Realair.is_loaded(e[0]): coming.erase(k); warm(e[0], e[1]); break
 
 func setup(v: Dictionary) -> void:
 	vid = v.id
@@ -152,6 +153,7 @@ func setup(v: Dictionary) -> void:
 			q.position = Vector3(s * (off + 0.02), 1.15 if kind != "jet" else 1.7, 0.6)
 			if kind == "heli": var dp: Vector3 = Helismith.S[model].decal; q.position = Vector3(s * (dp.x + 0.03), dp.y, dp.z)
 			q.rotation.y = s * PI / 2
+			if Realair.has(model) and kind == "jet" and not spec.has("cargo"): q.transform = Transform3D.IDENTITY; q.mesh = Realair.badge(model, s, [parts.get("canopy"), parts.get("hull")])
 			add_child(q)
 	if not shapes.has(model): shapes[model] = _shapes()
 	for e in shapes[model]:
@@ -238,8 +240,11 @@ static func _build(model: String, f: int, coat := "Standard") -> Dictionary:
 	var out := {}
 	if s.has("trim"): c2 = s.trim
 	if coat != "Standard": col = Color(Honours.PAINT[coat][0]); c2 = Color(Honours.PAINT[coat][1])
-	if Helismith.S.has(model): return Helismith.build(model, col, c2)
-	if Milsmith.S.has(model): return Milsmith.build(model, col, c2, coat != "Standard")
+	if Helismith.S.has(model): out = Helismith.build(model, col, c2); Realair.build(model, out, col, c2, coat != "Standard"); return out
+	if Milsmith.S.has(model):
+		out = Milsmith.build(model, col, c2, coat != "Standard")
+		if Realair.has(model): Realair.build(model, out, col, c2, coat != "Standard")
+		return out
 	if Realcar.has(model): out = Realcar.build(model, col)
 	elif Carsmith.S.has(model): out = Carsmith.build(model, col)
 	if Carsmith.S.has(model):

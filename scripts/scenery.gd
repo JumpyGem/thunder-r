@@ -63,7 +63,7 @@ func _ready() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 160.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.shadow_bias = 0.03; sun.shadow_normal_bias = 1.0; sun.light_angular_distance = 0.5
+	sun.shadow_bias = 0.03; sun.shadow_normal_bias = 2.0; sun.light_angular_distance = 0.5
 	sun.directional_shadow_split_1 = 0.06; sun.directional_shadow_split_2 = 0.18; sun.directional_shadow_split_3 = 0.45; sun.directional_shadow_blend_splits = true
 	add_child(sun)
 	moon = DirectionalLight3D.new()

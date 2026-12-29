@@ -11,6 +11,7 @@ Only things that are free to share in a public game go in, CC0 if possible. Noth
 | Hands | `assets/people/hands.res` | Human Base Meshes 1.4.1, by Dan Ulrich and Blender Studio; posed into five shapes, with our own skin and gloves | https://www.blender.org/download/demo-files/ | CC0 |
 | Hairstyles, beards, caps and berets | `assets/people/hair_*.res`, `strands.webp` | Made for this game with `art/blender/hair.py` | Our own | Our own |
 | Guns, soldiers, camouflage and sounds | `assets/guns`, `assets/people` and the first scene | Made from scratch for our own Frontline game | Our own pack | Our own |
+| 7 jets, 3 helicopters, cargo plane, airliner, Wren, missiles and cockpits | `assets/aircraft` | Made for Thunder R with `art/blender/jets.py` | Our own | Our own |
 | Ridgeback off-roader and 16 road cars, guard post, six of the weapons, trees and rocks | `art/blender`, `assets/cars`, `assets/guns`, `assets/world` | Made for Thunder R | Our own scripts | Our own |
 | Sky, clouds, ground, wall, water and paint shaders | `shaders`, `art/scene1/sh` | Made for Thunder R | Our own | Our own |
 | asphalt_02 (texture) | first scene and world | Poly Haven | [polyhaven.com/a/asphalt_02](https://polyhaven.com/a/asphalt_02) | [CC0](https://polyhaven.com/license) |
