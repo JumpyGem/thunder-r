@@ -13,12 +13,12 @@ for n, c, r, me, gl in (("paint", (0.25, 0.03, 0.03), .3, .3, 0), ("paint2", (0.
 B = sorted([[-r[0], *r[1:]] for r in S["body"]]); ys = [r[0] for r in B]; hw, zb, zs, dw, zc = (spline(ys, [r[i] for r in B]) for i in range(1, 6)); Y0, Y1 = ys[0], ys[-1]
 AX = [-a for a in S["ax"]]; R = S["r"]; TW = S["tw"]; C0, C1, C2, C3 = (-S["cab"][i] for i in range(4)); H, RX = S["cab"][4], S["cab"][5]; LIFT = S.get("lift", 0.0); SEAT = -S["seat"]; REAR = -S["rear"] if "rear" in S else None; GAP = g("gap", 0.045); SQ = g("square", 0.0)
 # ------------------------------------------------ the lower body
-def section(y, n=30):
+def section(y, n=25):
     w, b, s, d, c = hw(y), zb(y), zs(y), dw(y), max(zc(y), zs(y) + 0.004); h = s - b; k = SQ
     P = [(0, b), (w * 0.6, b), (w - 0.05, b), (w - 0.012, b + 0.05 * h), (w, b + 0.22 * h), (w + g("belly", 0.0), b + 0.52 * h), (w - 0.004 - g("lean", 0.012), b + 0.80 * h), (w - (0.035 - 0.022 * k), s - 0.03 + 0.02 * k), (d + (w - d) * (0.45 + 0.4 * k), s + (c - s) * 0.25 + 0.012), (d * 0.86, s + (c - s) * 0.62 + 0.008), (d * 0.45, c), (0, c)]
     q = bspline([(x, z, 0) for x, z in P], n); q[0].x = 0; q[-1].x = 0; return q
 def body():
-    bm = bmesh.new(); rows = []; N = 118; yy = [Y0 + (Y1 - Y0) * (0.5 - 0.5 * cos(pi * (0.35 * (i / N) + 0.65 * (0.5 - 0.5 * cos(pi * i / N))))) if False else Y0 + (Y1 - Y0) * (0.62 * i / N + 0.38 * (0.5 - 0.5 * cos(pi * i / N))) for i in range(N + 1)]
+    bm = bmesh.new(); rows = []; N = 92; yy = [Y0 + (Y1 - Y0) * (0.5 - 0.5 * cos(pi * (0.35 * (i / N) + 0.65 * (0.5 - 0.5 * cos(pi * i / N))))) if False else Y0 + (Y1 - Y0) * (0.62 * i / N + 0.38 * (0.5 - 0.5 * cos(pi * i / N))) for i in range(N + 1)]
     ends = []
     for e, y0, sg in ((0, Y0, -1), (1, Y1, 1)): ends.append([(y0 + sg * g("bulge", 0.05) * (1 - (1 - a) ** 2), 1 - a ** 1.6) for a in (0.15, 0.32, 0.5, 0.68, 0.84)])
     allr = [(p, k) for p, k in ends[0][::-1]] + [(y, 1.0) for y in yy] + ends[1]
@@ -47,14 +47,14 @@ kn = [(C3, deck(C3) - 0.005), (C2 + (C3 - C2) * 0.45, deck(C3) + (H - 0.02 - dec
 _h = spline([p[0] for p in kn], [p[1] for p in kn])
 def top(y): return _h(y) if C3 <= y <= C0 else (deck(C0) - 0.005 - (y - C0) * 0.8 if y > C0 else deck(C3) - 0.005 - (C3 - y) * 0.8)
 bw = lambda y: dw(y) + g("wide", 0.0)
-def cabin():
-    bm = bmesh.new(); rows = []; N = 96; M = 26; e = 2 / g("corner", 5.0); ya, yb = C3 - 0.10, C0 + 0.10; mid = (C1 + C2) / 2; sweep = g("sweep", 0.16)
+def cabin(inn=0.0):
+    bm = bmesh.new(); rows = []; N = 76; M = 21; e = 2 / g("corner", 5.0); ya, yb = C3 - 0.10, C0 + 0.10; mid = (C1 + C2) / 2; sweep = g("sweep", 0.16)
     for i in range(N + 1):
         y = ya + (yb - ya) * i / N; row = []; b0 = base(y) - 0.08
         for k in range(M + 1):
             a = pi / 2 * k / M; cx = max(cos(a), 0) ** e; sz = max(sin(a), 0) ** e
-            yh = y + sweep * cx * cx * (1 if y > mid else -0.6) * min(1, abs(y - mid) / 0.45); tz = max(top(yh), b0 + 0.01) - 0.028 * cx * cx; z = b0 + (tz - b0) * sz
-            xe = bw(y) - max(0, z - base(y)) / max(H - base(mid), 0.1) * (bw(mid) - RX); row.append(Vector((xe * cx, y, z)))
+            yh = y + sweep * cx * cx * (1 if y > mid else -0.6) * min(1, abs(y - mid) / 0.45); tz = max(top(yh) - inn, b0 + 0.01) - 0.028 * cx * cx; z = b0 + (tz - b0) * sz
+            xe = bw(y) - max(0, z - base(y)) / max(H - base(mid), 0.1) * (bw(mid) - RX) - inn; row.append(Vector((xe * cx, y, z)))
         rows.append([bm.verts.new(p) for p in row] + [bm.verts.new((-p.x, p.y, p.z)) for p in row[-2::-1]])
     for A, B_ in zip(rows, rows[1:]):
         for i in range(len(A) - 1): bm.faces.new((A[i], A[i + 1], B_[i + 1], B_[i]))
@@ -68,7 +68,7 @@ VIEWS = {"side": side, "front": front, "back": back, "over": over, "cside": csid
 def view(v): # "front30" looks from 30 degrees round to the right, "front30/40" also from 40 degrees up
     if v in VIEWS: return VIEWS[v]
     b = "front" if v.startswith("front") else "back"; q = v[len(b):].split("/"); a = radians(float(q[0] or 0)); p = radians(float(q[1])) if len(q) > 1 else 0; sg = 1 if b == "front" else -1
-    VIEWS[v] = View(BODY, (sin(a) * cos(p), sg * cos(a) * cos(p), sin(p))); return VIEWS[v]
+    ye = Y1 - 0.12 if b == "front" else Y0 + 0.12; z = zs(ye) - 0.08; VIEWS[v] = View(BODY, (sin(a) * cos(p), sg * cos(a) * cos(p), sin(p))).corner((hw(ye), ye, z), z); return VIEWS[v]
 # ---- windows: follow the roof line, a pillar's width inside it
 def windows():
     P = g("pillar", 0.075); C = [Vector((y, top(y) - 0.012)) for y in [C3 + (C0 - C3) * i / 160 for i in range(161)]]; inn = []
@@ -97,13 +97,16 @@ def screen(ya, yb, inset, sgn):
     return v, [(-wa, pa[1], 0.05), (wa, pa[1], 0.05), (wb, pb[1], 0.06), (-wb, pb[1], 0.06)]
 WS, ws = screen(C0, C1, g("apillar", 0.115), 1); RS, rs = screen(C3, C2, g("rpillar", 0.15), -1)
 ribs = g("louvres") # some fast cars have slats instead of rear glass
-cuts = [prism(cside, w, 0.12, 0.03, "rubber") for w in WIN] + [prism(WS, ws, 0.12, 0.05, "rubber", False)] + ([] if OPEN or g("norear") else [prism(RS, rs, 0.12, 0.05, "rubber", False)])
-cuts = [c for q in cuts for c in q]
-if OPEN: cuts.append(block((-1.5, Y0, 0.3), (1.5, C1 - 0.05, 3)))
+def openings(d):
+    q = [prism(cside, w, d, 0.03, "rubber") for w in WIN] + [prism(WS, ws, d, 0.05, "rubber", False)] + ([] if OPEN or g("norear") else [prism(RS, rs, d, 0.05, "rubber", False)]); q = [c for p in q for c in p]
+    if OPEN: q.append(block((-1.5, Y0 - 0.2, 0.3), (1.5, C1 - 0.05, 3), "rubber"))
+    return q
 CAB2 = "paint2" if "roof" in S or g("roof2") else "paint"
-shell(CAB, 0.024, CAB2, "leather" if not g("dark") else "plastic", cuts)
+under_ = lambda f: f.normal.z < -0.7 and all(v.co.z < base(min(max(v.co.y, Y0), Y1)) - 0.04 for v in f.verts)
+shell(CAB, 0, CAB2, CAB2, openings(0.026), drop=lambda f, m, d: under_(f) if m != "rubber" else min(d) > 0.012 or (OPEN and abs(f.normal.y) > 0.9))
+LINE = cabin(0.024); shell(LINE, 0, "seat", "seat", openings(0.12), drop=lambda f, m, d: m == "rubber" or under_(f), flip=True)
 def pane(v, w, m, r=0.03, mir=True, trim="rubber"):
-    lay(v, grow(w, 0.007), [grow(w, -0.013)], t=0.012, off=0.001, m=trim, r=r, mirror=mir, bev=0.004); lay(v, grow(w, -0.002), t=0.004, off=-0.008, m=m, part="glass", r=r, mirror=mir, bev=0.001)
+    lay(v, grow(w, 0.007), [grow(w, -0.013)], t=0.012, off=0.001, m=trim, r=r, mirror=mir, bev=0.004); lay(v, grow(w, -0.002), t=0.004, off=-0.008, m=m, part="glass", r=r, mirror=mir, bev=0.001, step=0.10, seg=1)
 for i, w in enumerate(WIN): pane(cside, w, "glass" if i == 0 else g("privacy", "glass"), trim=g("wintrim", "rubber"))
 pane(WS, ws, "glass", 0.05, False)
 if not OPEN and not g("norear"): pane(RS, rs, g("privacy", "glass"), 0.05, False)
@@ -181,6 +184,10 @@ def door(a, b, ra=0): # a in front, b behind
 door(DF, DR)
 if not TWO: E = max(C2 + 0.02, AX[1] - 0.02); line(side, [(E, dz(E))] + [(AX[1] + (R[1] + GAP + 0.035) * cos(radians(t)), R[1] + (R[1] + GAP + 0.035) * sin(radians(t))) for t in range(84, 20, -6) if AX[1] + (R[1] + GAP + 0.035) * cos(radians(t)) > E - 0.0] + [(max(E, AX[1] + (R[1] + GAP + 0.05)), db(BP) + 0.02 if db(BP) + 0.02 > 0 else 0), (BP, db(BP))])
 for ln in g("lines", ()): line(view(ln[0]), ln[1], ln[2] if len(ln) > 2 else 0.006, mirror=ln[3] if len(ln) > 3 else True)
+for v, ye, sg, ax, k in ((front, Y1, -1, 0, "bumpf"), (back, Y0, 1, 1, "bumpr")): # where the bumpers join
+    if g(k) == 0: continue
+    y = ye + sg * 0.16; z = g(k, zb(y) + 0.60 * (zs(y) - zb(y))); w = hw(y) - 0.03; line(v, [(-w, z), (w, z)], mirror=False); a = AX[ax] - sg * (R[ax] + GAP + 0.03); line(side, [(a, z), (ye + sg * 0.12, z)])
+    z = zb(ye) + 0.035; w = hw(ye) * 0.9; lay(v, [(-w, z, .01), (w, z, .01), (w * 0.96, z + 0.05, .01), (-w * 0.96, z + 0.05, .01)], t=0.014, off=0.002, m=g("valance", "plastic"), r=0.01, mirror=False)
 bx = lambda y, k=0.035: dw(y) + k
 if not g("nobonnet"): ya, yb = C0 + 0.02, Y1 - g("bonnet", 0.22); line(over, [(bx(ya), ya)] + [(bx(ya + (yb - ya) * i / 8), ya + (yb - ya) * i / 8) for i in range(1, 9)] + [(bx(yb) * 0.6, yb + 0.03), (0, yb + 0.035)])
 if g("boot") and not S.get("bed"): ya, yb = C3 - 0.02, Y0 + 0.05; line(over, [(bx(ya, 0.0), ya), (bx(yb, 0.0), yb)]); line(back, [(dw(yb), zs(Y0) - 0.03), (dw(yb) - 0.02, g("boot")), (0, g("boot"))])
@@ -277,7 +284,7 @@ def wheel(part, at, s, r, w):
     x1 = h - 0.012 # rim lip and barrel
     lathe([(s * (x1 - 0.004), RR + 0.012), (s * x1, RR + 0.010), (s * (x1 + 0.002), RR + 0.002), (s * (x1 - 0.008), RR - 0.010), (s * (x1 - 0.030), RR - 0.016), (-s * (h - 0.03), RR - 0.022), (-s * (h - 0.02), RR + 0.010)], (0, 0, 0), k.get("lip", rm), q, n=64)
     n = k.get("n", 5); kd = k.get("k", "twin"); RO = RR - 0.010
-    def df(u, v, t): rr = math.hypot(u, v) / RO; return (s * (x1 - 0.016 - D * (1 - rr ** 2) ** 1.5 * (1 if kd != "steel" else 0.4) + t), u, v)
+    def df(u, v, t): rr = math.hypot(u, v) / RO; return (s * (x1 - 0.016 - D * max(0, 1 - rr ** 2) ** 1.5 * (1 if kd != "steel" else 0.4) + t), u, v)
     def spoke(a, w0, w1, r0=0.045, r1=None, t=0.022, skew=0.0, m=None):
         r1 = r1 or RO; c, d = cos(a), sin(a); e = [(r0, -w0), (r0 + (r1 - r0) * 0.5, -(w0 + w1) / 2 + skew * 0.5), (r1, -w1 + skew), (r1, w1 + skew), (r0 + (r1 - r0) * 0.5, (w0 + w1) / 2 + skew * 0.5), (r0, w0)]
         plate([(p * c - o * d, p * d + o * c, 0.002) for p, o in e], t=t, bev=0.005, f=df, cuts=[], m=m or rm, part=q, seg=2)
@@ -306,6 +313,7 @@ for i in range(4):
     box((0.075, 0.075, 0.17), (s * (x + 0.004), AX[e] + d * cos(a), R[e] + d * sin(a)), "caliper" if g("sporty", TWO) else "steel", rot=(math.degrees(a), 0, 0), bev=0.018, seg=3)
 rod((-0.6, AX[1], R[1]), (0.6, AX[1], R[1]), 0.035, "under"); rod((-0.6, AX[0], R[0]), (0.6, AX[0], R[0]), 0.030, "under")
 if len(arg) > 2:
+    [print("PART", k_, sum(len(o.data.polygons) for o in v_)) for k_, v_ in parts.items()]
     n = MODEL.replace(" ", "_"); picture(arg[2] + f"/bl_{n}_f.jpg", (3.9, 5.2, 1.7), (0, 0, 0.55), 40, (960, 540), 20); picture(arg[2] + f"/bl_{n}_b.jpg", (-4.0, -5.0, 1.9), (0, 0, 0.55), 40, (960, 540), 20)
 if arg[1] != "-":
     for o in [o for o in bpy.data.objects if o.name.startswith("Plane") or o.type == 'CAMERA']: bpy.data.objects.remove(o)

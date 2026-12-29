@@ -32,7 +32,9 @@ def bspline(P, n):
 class Skin:
     """A closed smooth surface that things can be laid on and cut into."""
     def __init__(s, bm):
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); t = bm.copy(); bmesh.ops.triangulate(t, faces=t.faces); t.normal_update(); t.verts.ensure_lookup_table()
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if bm.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.normal_update(); t = bm.copy(); bmesh.ops.triangulate(t, faces=t.faces); t.normal_update(); t.verts.ensure_lookup_table()
         s.co = [v.co.copy() for v in t.verts]; s.no = [v.normal.copy() for v in t.verts]; s.tri = [[v.index for v in f.verts] for f in t.faces]; s.tree = BVHTree.FromPolygons(s.co, s.tri); t.free(); s.bm = bm
     def normal(s, p, i):
         a, b, c = s.tri[i]; A, B, C = s.co[a], s.co[b], s.co[c]; n = (B - A).cross(C - A); k = n.length_squared
@@ -42,9 +44,13 @@ class Skin:
 class View:
     """Looks at a skin from one side: 2D shapes drawn there land on the surface."""
     def __init__(s, skin, n, up=(0, 0, 1)):
-        s.k = skin; s.n = Vector(n).normalized(); s.b = Vector(up); s.b = (s.b - s.n * s.b.dot(s.n)).normalized(); s.a = s.b.cross(s.n)
+        s.k = skin; s.o = (0.0, 0.0); s.n = Vector(n).normalized(); s.b = Vector(up); s.b = (s.b - s.n * s.b.dot(s.n)).normalized(); s.a = s.b.cross(s.n)
         if s.a.x < -0.1 or (abs(s.a.x) <= 0.1 and s.a.y < 0): s.a = -s.a
+    def corner(s, p, z):
+        """From now on 0 across is this corner of the car, growing towards its side, and up is measured from the road."""
+        p = Vector(p); s.o = (p.dot(s.a), p.dot(s.b) - z); return s
     def hit(s, u, v):
+        u += s.o[0]; v += s.o[1]
         o = s.a * u + s.b * v + s.n * 6; p, n, i, d = s.k.tree.ray_cast(o, -s.n)
         if p is None: # just past the edge: carry on from the nearest place
             p, n, i, d = s.k.tree.find_nearest(o - s.n * 6)
@@ -68,12 +74,14 @@ def prism(view, outline, depth, r=0.03, m="under", mirror=True):
     bm.faces.new(A); bm.faces.new(B[::-1])
     for i in range(n): bm.faces.new((A[i], B[i], B[(i + 1) % n], A[(i + 1) % n]))
     bmesh.ops.triangulate(bm, faces=bm.faces); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bm.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    P2 = [(p.dot(view.a), p.dot(view.b)) for p in hit]; cap = abs(sum(P2[i - 1][0] * P2[i][1] - P2[i][0] * P2[i - 1][1] for i in range(n))) / 2
     for s in ((1, -1) if mirror else (1,)):
         t = bm.copy()
         if s < 0:
             for v in t.verts: v.co.x *= -1
             bmesh.ops.reverse_faces(t, faces=t.faces)
-        me = bpy.data.meshes.new("cut"); t.to_mesh(me); t.free(); me.materials.append(mats[m]); o = bpy.data.objects.new("cut", me); bpy.context.scene.collection.objects.link(o); res.append(o)
+        me = bpy.data.meshes.new("cut"); t.to_mesh(me); t.free(); me.materials.append(mats[m]); o = bpy.data.objects.new("cut", me); o["cap"] = cap; o["n"] = view.n * Vector((s, 1, 1)); bpy.context.scene.collection.objects.link(o); res.append(o)
     bm.free(); return res
 
 def drum(at, r, x0, x1, m="under", n=56):
@@ -85,18 +93,38 @@ def block(lo, hi, m="under"):
     for v in bm.verts: v.co = (lo + hi) / 2 + Vector((v.co.x * (hi - lo).x, v.co.y * (hi - lo).y, v.co.z * (hi - lo).z))
     me = bpy.data.meshes.new("cut"); bm.to_mesh(me); bm.free(); me.materials.append(mats[m]); o = bpy.data.objects.new("cut", me); bpy.context.scene.collection.objects.link(o); return o
 
-def shell(skin, thick, outer, inner, cuts, part="hull"):
-    """Turns a skin into bodywork: a wall of some thickness with holes cut in it. Paint keeps the smooth light of the uncut surface."""
-    bm = skin.bm.copy(); outf = bm.faces[:]; dup = bmesh.ops.duplicate(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:]); vs = [g for g in dup["geom"] if isinstance(g, bmesh.types.BMVert)]; fs = [g for g in dup["geom"] if isinstance(g, bmesh.types.BMFace)]
+def shell(skin, thick, outer, inner, cuts, part="hull", drop=None, flip=False):
+    """Turns a skin into bodywork: a wall of some thickness with holes cut in it. Paint keeps the smooth light of the uncut surface.
+    With no thickness it is a single sheet, and drop(face, material, depths) says which of the cut faces to throw away."""
+    bm = skin.bm.copy(); dup = {"geom": []} if not thick else bmesh.ops.duplicate(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:]); vs = [g for g in dup["geom"] if isinstance(g, bmesh.types.BMVert)]; fs = [g for g in dup["geom"] if isinstance(g, bmesh.types.BMFace)]
     for v in vs: v.co -= v.normal * thick
     bmesh.ops.reverse_faces(bm, faces=fs)
     for f in fs: f.material_index = 1
+    if not thick:
+        for f in bm.faces: f.material_index = 0
     me = bpy.data.meshes.new("shell"); bm.to_mesh(me); bm.free(); me.materials.append(mats[outer]); me.materials.append(mats[inner]); o = bpy.data.objects.new("shell", me); bpy.context.scene.collection.objects.link(o)
+    def seen(me, n): # how much of the bodywork faces that way
+        k = [i for i, m in enumerate(me.materials) if m and m.name == outer]; return sum(p.area * max(0, p.normal.dot(n)) for p in me.polygons if p.material_index in k)
     for c in cuts:
-        md = o.modifiers.new("b", 'BOOLEAN'); md.operation = 'DIFFERENCE'; md.solver = 'EXACT'; md.object = c; md.material_mode = 'TRANSFER'
-    me2 = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
+        cap = c.get("cap"); n = Vector(c["n"]) if cap else None; was = seen(o.data, n) if cap else 0; best = None
+        for solver, own in (('EXACT', False), ('EXACT', True), ('FAST', False)):
+            md = o.modifiers.new("b", 'BOOLEAN'); md.operation = 'DIFFERENCE'; md.solver = solver; md.object = c; md.material_mode = 'TRANSFER' if solver == 'EXACT' else 'INDEX'
+            if own: md.use_self = True
+            bpy.context.view_layer.update(); new = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.remove(md)
+            if solver == 'FAST' and mats[c.data.materials[0].name].name not in [m.name for m in new.materials if m]: new.materials.append(c.data.materials[0])
+            off = abs(was - seen(new, n) - cap) / cap if cap else 0
+            if best is None or off < best[0]: best = (off, new, solver)
+            if off < 0.35: break
+        if best[0] >= 0.35: print("WARN cut", outer, "off by %.2f of %.3f" % (best[0], cap), best[2])
+        o.data = best[1]
+    me2 = o.data; bpy.data.objects.remove(o)
     for c in cuts: bpy.data.objects.remove(c)
-    bm = bmesh.new(); bm.from_mesh(me2); bmesh.ops.triangulate(bm, faces=bm.faces); bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5); bm.to_mesh(me2); bm.free()
+    bm = bmesh.new(); bm.from_mesh(me2); bmesh.ops.triangulate(bm, faces=bm.faces); bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
+    if drop:
+        bm.normal_update(); names = [m.name for m in me2.materials]; dp = {v: skin.tree.find_nearest(v.co)[3] for v in bm.verts}
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if drop(f, names[f.material_index], [dp[v] for v in f.verts])], context='FACES')
+    if flip: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.to_mesh(me2); bm.free()
     for p in me2.polygons: p.use_smooth = True
     me2.set_sharp_from_angle(angle=radians(35)); names = [m.name for m in me2.materials]; nor = [None] * len(me2.loops); keep = [n.vector.copy() for n in me2.corner_normals]
     for p in me2.polygons:

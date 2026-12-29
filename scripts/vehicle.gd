@@ -239,7 +239,7 @@ static func _build(model: String, f: int, coat := "Standard") -> Dictionary:
 		if s.has("police"): # blue chequers and a light bar
 			for sx in [-1, 1]:
 				for i in 24: k.box(Vector3(sx * 0.928, 0.70 + (0.07 if i % 2 else 0.0), -0.95 + i * 0.084), Vector3(0.012, 0.07, 0.084), Color("1f4fa8"), false)
-			k.box(Vector3(0, 1.55, 0.2), Vector3(1.15, 0.05, 0.3), dark, false)
+			k.box(Vector3(0, 1.53, 0.2), Vector3(1.15, 0.09, 0.3), dark, false)
 			var lr := Kit.new(); lr.box(Vector3.ZERO, Vector3(0.5, 0.12, 0.26), Color("ff3a2c80"), false)
 			var lb := Kit.new(); lb.box(Vector3.ZERO, Vector3(0.5, 0.12, 0.26), Color("2f7dff80"), false)
 			out["bar_r"] = [lr.mesh(), Vector3(-0.3, 1.63, 0.2)]; out["bar_b"] = [lb.mesh(), Vector3(0.3, 1.63, 0.2)]

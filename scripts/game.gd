@@ -8,6 +8,7 @@ signal joined
 signal left(reason: String)
 
 const PORT := 24585
+var port := 24685 if "-s" in OS.get_cmdline_args() else PORT # tests keep away from a real game on the same PC
 const DAY_SECONDS := 2700.0
 const MAPN := 96
 const MCELL := 500.0
@@ -63,7 +64,7 @@ func host_arena(net: bool, goal: int, lv: int, jet: String, mode := 0) -> String
 	me = "host"; is_host = true
 	if net:
 		var p := ENetMultiplayerPeer.new()
-		if p.create_server(PORT, 10) != OK: s = {}; return "Port %d is already in use. Is the game already hosting?" % PORT
+		if p.create_server(port, 10) != OK: s = {}; return "Port %d is already in use. Is the game already hosting?" % port
 		multiplayer.multiplayer_peer = p
 	online = true
 	joined.emit()
@@ -215,8 +216,8 @@ func host_world(net := true) -> String:
 	is_host = true
 	if net:
 		var p := ENetMultiplayerPeer.new()
-		var e := p.create_server(PORT, 10)
-		if e != OK: return "Port %d is already in use. Is the game already hosting?" % PORT
+		var e := p.create_server(port, 10)
+		if e != OK: return "Port %d is already in use. Is the game already hosting?" % port
 		multiplayer.multiplayer_peer = p
 	online = true
 	joined.emit()
@@ -227,7 +228,7 @@ func join_world(ip: String, nm: String, fac: int) -> void:
 	pending_fac = fac
 	is_host = false
 	var p := ENetMultiplayerPeer.new()
-	if p.create_client(ip, PORT) != OK: left.emit("That address does not look right."); return
+	if p.create_client(ip, port) != OK: left.emit("That address does not look right."); return
 	multiplayer.multiplayer_peer = p
 
 func new_member(id: String, prefix: String, fac: int, rank: int) -> Dictionary:

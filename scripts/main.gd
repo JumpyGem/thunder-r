@@ -207,7 +207,7 @@ func _put_person(id: String, pos: Vector3, yw: float, an: int, vid: String, st: 
 		p.visible = v.kind in ["bike", "car", "heli", "tank", "jet"] and not (id == G.me and not player.third and not v.kind in ["car", "bike"])
 		if id == G.me and p.parts.has("head"): p.parts.head.visible = player.third; if p.label: p.label.visible = player.third
 		p.ride = v; p.ride_seat = st
-		p.low = Realcar.S[v.model].get("low", 0.0) if Realcar.has(v.model) else (clampf((1.75 - v.eye(st).y) / 0.35, 0.0, 1.0) if v.kind == "car" else 0.0)
+		p.low = Realcar.S.get(v.model, {}).get("low", clampf((1.75 - v.eye(st).y) / 0.35, 0.0, 1.0) if v.kind == "car" else 0.0)
 		p.anim = Person.DRIVE if st == 0 else Person.SIT
 		return
 	p.visible = true; p.ride = null; p.low = 0.0

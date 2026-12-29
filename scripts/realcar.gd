@@ -6,6 +6,22 @@ extends RefCounted
 ## eye: where the driver looks from (x is how far left). mud, dust, wear: how much of a life it has had.
 const S := {
 	"Ridgeback": {"file": "ridgeback", "low": 1.0, "eye": Vector3(0.41, 1.62, 0.0), "back": 0.91, "mud": 0.45, "dust": 0.30, "wear": 0.45, "tone": 0.62, "trim": Color("8b8780")},
+	"Marlowe Estate": {"file": "marlowe_estate", "eye": Vector3(0.36, 1.31, 0.27), "back": 0.90, "dust": 0.16, "flake": 0.6, "trim": Color("6e655a")},
+	"Taxi": {"file": "taxi", "eye": Vector3(0.36, 1.31, 0.27), "back": 0.71, "dust": 0.18, "trim": Color("26282b")},
+	"Police car": {"file": "police_car", "eye": Vector3(0.36, 1.31, 0.27), "back": 0.71, "dust": 0.12, "trim": Color("1d1f22")},
+	"Hopper": {"file": "hopper", "eye": Vector3(0.36, 1.28, 0.12), "back": 0.82, "dust": 0.20, "trim": Color("3a3d42")},
+	"Hopper RS": {"file": "hopper_rs", "eye": Vector3(0.36, 1.28, 0.12), "back": 0.82, "dust": 0.10, "flake": 0.4, "trim": Color("1b1c1e"), "caliper": Color("b01c12")},
+	"Pip": {"file": "pip", "eye": Vector3(0.36, 1.23, 0.04), "back": 0.64, "dust": 0.12, "trim": Color("a8987c"), "paint2": Color("e4dfcf")},
+	"Drover": {"file": "drover", "eye": Vector3(0.36, 1.73, -0.08), "back": 0.72, "mud": 0.35, "dust": 0.30, "wear": 0.35, "tone": 0.75, "trim": Color("5a5349")},
+	"Regent": {"file": "regent", "eye": Vector3(0.36, 1.53, 0.30), "back": 1.02, "dust": 0.03, "flake": 0.7, "trim": Color("cdbfa6"), "paint2": Color("8b9196")},
+	"Corsa Nera S": {"file": "corsa_nera_s", "eye": Vector3(0.36, 1.01, 0.14), "dust": 0.05, "flake": 0.7, "trim": Color("2a2422"), "caliper": Color("e0a010")},
+	"Toro Furia": {"file": "toro_furia", "eye": Vector3(0.36, 1.01, 0.14), "dust": 0.05, "flake": 0.5, "trim": Color("1b1c1e"), "caliper": Color("d8331f")},
+	"Vantiro GT": {"file": "vantiro_gt", "eye": Vector3(0.36, 1.07, 0.18), "dust": 0.05, "flake": 0.8, "trim": Color("6b4a34"), "caliper": Color("d8331f")},
+	"Manta 427": {"file": "manta_427", "eye": Vector3(0.36, 1.10, 0.64), "dust": 0.08, "flake": 0.6, "trim": Color("26211d"), "paint2": Color("eef0f0"), "caliper": Color("d8331f")},
+	"Zenith": {"file": "zenith", "eye": Vector3(0.36, 0.99, 0.06), "dust": 0.03, "flake": 0.8, "trim": Color("1a1c1f"), "paint2": Color("15181b"), "caliper": Color("2fc4d8")},
+	"Brawler 70": {"file": "brawler_70", "eye": Vector3(0.36, 1.19, 0.44), "dust": 0.12, "flake": 0.3, "trim": Color("1e1c1a"), "paint2": Color("17181a")},
+	"Volta": {"file": "volta", "eye": Vector3(0.36, 1.26, 0.10), "back": 0.82, "dust": 0.06, "flake": 0.7, "trim": Color("d9d6cf"), "paint2": Color("101214"), "caliper": Color("2f9ec4")},
+	"Cielo Spyder": {"file": "cielo_spyder", "eye": Vector3(0.36, 1.07, 0.32), "dust": 0.06, "flake": 0.5, "trim": Color("8a5a38"), "paint2": Color("15181b")},
 }
 static var mats := {}
 static var scenes := {}
