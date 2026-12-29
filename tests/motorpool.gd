@@ -24,9 +24,9 @@ func _init() -> void:
 		var z: Vector3 = c.spec.size
 		if OS.get_environment("CREW") != "0":
 			for s in mini(c.spec.seats, 4 if c.kind != "tank" else 2):
-				var p = P.new(); n.add_child(p); p.setup("x%d" % s, 0, 1)
+				var p = P.new(); n.add_child(p); p.setup("x%d" % s, 0, 1); c.parts = nd; p.ride = c; p.ride_seat = s
 				p.position = c.seat_pos(s); p.set("target_pos", p.position); p.anim = P.DRIVE if s == 0 and c.kind != "tank" else P.SIT
-				for i in 40: p._process(0.05)
+				for i in 40: p.pose(0.05, 0.0)
 				p.position = c.seat_pos(s); p.rotation = Vector3.ZERO; p.set_process(false); n.set_meta("p%d" % s, p)
 		var L := maxf(z.z, z.x * 0.8)
 		cam.fov = 40
@@ -34,7 +34,7 @@ func _init() -> void:
 			cam.position = v[1] * L + Vector3(0, z.y * 0.4, 0); cam.look_at(Vector3(0, z.y * 0.45, 0))
 			for i in 3: await process_frame
 			root.get_texture().get_image().save_png("%s/mp_%s_%s.png" % [a[0], m, v[0]])
-		cam.position = c.eye(0) + (Vector3(0.05, 0.1, 0.32) if c.kind in ["car", "bike"] else Vector3.ZERO); cam.rotation = Vector3(-0.35, 0, 0); cam.fov = 78
+		cam.position = c.eye(0) + (Vector3(0.05, 0.1, 0.32) if c.kind in ["car", "bike"] else Vector3.ZERO); cam.rotation = Vector3(-0.55, 0, 0); cam.fov = 78
 		if nd.has("glass"): nd.glass.visible = false
 		if n.has_meta("p0") and c.kind in ["car", "bike"]: n.get_meta("p0").parts.head.visible = false
 		for i in 3: await process_frame

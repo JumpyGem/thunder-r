@@ -7,7 +7,7 @@ func _init() -> void:
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-38, 152, 0); sun.light_energy = 2.2; w.add_child(sun); var cam := Camera3D.new(); w.add_child(cam); cam.fov = 30; cam.near = 0.02; cam.make_current()
 	var look: Dictionary = JSON.parse_string(OS.get_environment("LOOK")) if OS.get_environment("LOOK") else {}; var n := a.size() - 1; var sheet := Image.create(W * n, H * 3, false, Image.FORMAT_RGB8)
 	for i in n:
-		var p = P.new(); w.add_child(p); p.setup("s0", 0, 0, 0, "", look); p.anim = int(a[i + 1]); p.set_process(false); if OS.get_environment("GUN"): p.set("weapon", OS.get_environment("GUN"))
+		var p = P.new(); w.add_child(p); p.setup("s0", 0, 0, 0, "", look); p.anim = int(a[i + 1]); p.set_process(false); if OS.get_environment("GUN"): p.id = OS.get_environment("GUN")
 		for k in 70: p.pose(1.0 / 60, 0.0)
 		for j in 3:
 			var h: Vector3 = p.parts[["hl", "hr", "hl"][j]].global_position; if j == 2: h = (p.parts.hl.global_position + p.parts.hr.global_position) / 2

@@ -32,6 +32,8 @@ var ride: Node3D = null  # the machine they are sitting in, and which seat
 var ride_seat := 0
 var hold := Vector2.ZERO   # which hands are on the gun
 var grip := Vector2.ZERO
+var palms := {}             # the hand meshes, and what shape each is in
+var shaped := {"l": "relax", "r": "relax"}
 var low := 0.0           # legs stretched out, for sitting in low cars
 static var cache := {}
 var face: Node3D = null       # the head, from Face.head
@@ -109,7 +111,7 @@ func _real(hip: Node3D, lk: Dictionary, f: int, rank: int, civ: int, h: int) -> 
 	var bare := lk.duplicate(); var hat := ""
 	for x in ["helmet", "beret", "cap"]: if x in g: hat = x
 	bare.under = hat; bare.masked = "mask" in g
-	var wear := ["wear", "handl", "handr", "boots"]; var up := []
+	var wear := ["wear", "boots"]; var up := []
 	for x in Looks.GEAR: if x in g: (up if x in Soldier.ON_HEAD else wear).append(x)
 	if hat == "helmet": up.append("helmet")
 	else: up = up.filter(func(x): return x == "mask") # goggles, headset and night vision are fixed to the helmet
@@ -118,10 +120,12 @@ func _real(hip: Node3D, lk: Dictionary, f: int, rank: int, civ: int, h: int) -> 
 	elif civ == 2: cloth = Color("1c2a42"); legs = Color("141a26"); kit = Color("30343c")
 	elif lk.get("wear", "") == "plain": cloth = Color(lk.get("top", "4a4f45")); legs = Color(lk.get("legs", "3a3a35"))
 	real = Soldier.body(who, build, tall, wear, CAMO[f], cloth, kit, skin, hair, legs); add_child(real)
+	shaped = {"l": "relax", "r": "relax"}; palms = Hands.add(real, who, tall, "gloves" in g, (Color("2a2b2c") if f in [2, 4] or civ == 2 else Color("3b382f")) if "gloves" in g else skin)
 	var top := Node3D.new(); top.position.y = .018; top.scale = Vector3.ONE * tall; parts.head.add_child(top); face = Face.head(bare); top.add_child(face)
 	if not up.is_empty(): top.add_child(Soldier.on_head(who, up, [Soldier.material(who, false, CAMO[f], TINT[f], kit, skin, hair), Soldier.material(who, true, CAMO[f], TINT[f], kit, skin, hair)]))
 	if hat in ["beret", "cap"]: face.add_child(Face.hat(hat, Color("141a26") if civ == 2 else (D.FACTIONS[f].col.darkened(0.62) if hat == "beret" else D.FACTIONS[f].camo.darkened(0.15)), D.FACTIONS[f].col))
 
+const PISTOLS := ["M9", "Glock 17", "Desert Eagle"]
 const TINT := [Color.WHITE, Color.WHITE, Color(1.35, 1.2, .8), Color(.72, 1.0, 1.12), Color.WHITE] # Wind and River have the same pattern in different greens
 const TOPS := ["6b2f2c", "2f4a63", "5a6048", "8a7a5c", "3a3d42", "a39a88", "4d3a52", "7d5530", "2f5a50", "9aa3a8"]
 const LEGS := ["2a3547", "3c3a36", "5c5242", "1f2226", "4a4f58"]
@@ -129,7 +133,10 @@ const JOINTS := ["hip", "body", "head", "al", "fl", "hl", "ar", "fr", "hr", "ll"
 const PARENT := [-1, 0, 1, 1, 3, 4, 1, 6, 7, 0, 9, 10, 0, 12, 13]
 func _copy() -> void:
 	var g := []; g.resize(15)
-	for i in 15: g[i] = parts[JOINTS[i]].transform if i == 0 else g[PARENT[i]] * parts[JOINTS[i]].transform; real.set_bone_pose(i, g[i])
+	for i in 15: g[i] = parts[JOINTS[i]].transform if i == 0 else g[PARENT[i]] * parts[JOINTS[i]].transform; if i != 5 and i != 8: real.set_bone_pose(i, g[i])
+	for i in 2: # the sleeve keeps to the forearm; the cuff and the hand are Hands' business
+		var h: Transform3D = g[5 + i * 3]; var fo: Transform3D = g[4 + i * 3]
+		real.set_bone_pose(5 + i * 3, Transform3D(fo.basis * (fit.rel["lr"[i]] as Basis), h.origin)); real.set_bone_pose(17 + i, h); real.set_bone_pose(15 + i, Transform3D(Hands.cuff(h.basis, fo.basis.y), h.origin))
 
 func _text(t: String, sz: int, y: float, c: Color, far: float) -> Label3D:
 	var l := Label3D.new()
@@ -250,13 +257,20 @@ func pose(dt: float, moved: float) -> void:
 				_: w.y = HIP - 0.06 + hop * 0.045; w.tw = sin(B * 0.5) * 0.3; w.L = Vector3(-0.24, -0.02, -0.1); w.R = Vector3(0.24 + sin(B * 0.5) * 0.12, 0.62 if sin(B * 0.5) > 0 else 0.05, -0.2); w.tl = -0.06; w.tr = 0.22; w.kl = -0.12; w.kr = -0.34; w.hp = -0.06
 		CHEER: w.y = HIP - 0.01 + breath; w.roll = sin(t * 0.7) * 0.03; w.tl = 0.05; w.tr = -0.05; w.kl = -0.1; w.R = Vector3(0.15, 0.24 + maxf(0.0, sin(t * 0.6)) * 0.14, -0.27); w.hy = sin(t * 0.8) * 0.2
 		CHUTE: w.L = Vector3(-0.27, 0.86, -0.08); w.R = Vector3(0.27, 0.86, -0.08); w.tl = 0.3 + sin(t * 1.3) * 0.12; w.tr = 0.18 - sin(t * 1.3) * 0.12; w.kl = -0.5; w.kr = -0.35; w.roll = sin(t * 0.9) * 0.08; w.hp = -0.25
-		SALUTE: w.R = Vector3(0.105, 0.79, -0.12); w.hy = 0.0; w.g = Vector3(-0.02, 0.17, -0.2); w.gr = Vector3(-0.9, 0.5, 0.2); w.kl = 0.0; w.kr = 0.0; w.tl = 0.0; w.tr = 0.0
+		SALUTE: w.R = Vector3(0.225, 0.715, -0.12); w.hy = 0.0; w.g = Vector3(-0.02, 0.17, -0.2); w.gr = Vector3(-0.9, 0.5, 0.2); w.kl = 0.0; w.kr = 0.0; w.tl = 0.0; w.tr = 0.0
+	var gun := gun_of(id, fac) if armed else ""; hold = Vector2.ZERO
 	if armed and not anim in [DOWN, SLEEP, DRIVE, SWIM, CHUTE, DANCE, CHEER]: # hands go where the gun is held
 		var gb := Basis.from_euler(w.gr)
-		var rel: Dictionary = fit.get("rel", {}); hold = Vector2.ZERO
-		if not anim in [TALK, SALUTE]: w.R = w.g + gb * (rel.rat if real else Vector3(0.0, -0.075, 0.1)); hold.y = 1.0
-		if anim != TALK or sin(t * 1.1) < 0.0: w.L = w.g + gb * (rel.lat + RealGuns.LEFT.get(gun_of(id, fac), Vector3.ZERO) if real else Vector3(-0.01, -0.045, -0.2)); hold.x = 1.0
-	else: hold = Vector2.ZERO
+		if not anim in [TALK, SALUTE]: w.R = w.g + gb * (Vector3.ZERO if gun == "Sword" else Hands.GRIP + RealGuns.RIGHT.get(gun, Vector3.ZERO)); hold.y = 1.0
+		if gun != "Sword" and (anim != TALK or sin(t * 1.1) < 0.0): w.L = w.g + gb * (RealGuns.rest(gun) + Hands.UNDER if gun in RealGuns.FILE and not gun in PISTOLS else Hands.GRIP + RealGuns.RIGHT.get(gun, Vector3.ZERO)); hold.x = 1.0
+	var rim := {}
+	if anim == DRIVE and is_instance_valid(ride) and ride.parts.has("sw"): # ten and two on the real steering wheel
+		var sw: Node3D = ride.parts.sw; var R: float = sw.mesh.get_aabb().size.x * 0.5 - 0.015; var tilt := Basis(Vector3.RIGHT, -0.4); var turn := clampf(ride.steer * 1.6, -0.75, 0.75)
+		rim = {"l": deg_to_rad(158) + turn, "r": deg_to_rad(22) + turn, "b": tilt}; var chest: Transform3D = (parts.hip.transform * parts.body.transform).affine_inverse() * Transform3D(Basis.IDENTITY, sw.position - ride.seat_pos(ride_seat)); rim.b = chest.basis * tilt
+		for h in ["l", "r"]: w[h.to_upper()] = chest * (tilt * Vector3(cos(rim[h]), sin(rim[h]), 0) * R)
+	elif anim == DRIVE: # handlebars, where roadsmith.gd puts them
+		var chest: Transform3D = (parts.hip.transform * parts.body.transform).affine_inverse(); w.L = chest * Vector3(-0.235, 0.775, -0.465); w.R = chest * Vector3(0.235, 0.775, -0.465)
+	if anim == DRIVE: hold = Vector2.ONE
 	if ph.is_empty(): ph = w.duplicate()
 	var f := 1.0 - exp(-dt * (7.0 if anim in [DOWN, SLEEP] else 12.0))
 	for k in w:
@@ -272,19 +286,39 @@ func pose(dt: float, moved: float) -> void:
 	parts.ll.rotation.x = ph.tl; parts.lr.rotation.x = ph.tr; parts.sl.rotation.x = ph.kl; parts.sr.rotation.x = ph.kr
 	if armed:
 		parts.gun.position = ph.g; parts.gun.basis = Basis.from_euler(ph.gr); parts.gun.visible = not anim in [DRIVE, SLEEP, CHUTE, DANCE, CHEER]
-	_reach("l", ph.L, Vector3(-0.55, -0.8, 0.35)); _reach("r", ph.R, Vector3(0.55, -0.8, 0.35) if anim != SALUTE else Vector3(1, -0.1, 0))
-	if not real: return
-	grip = grip.lerp(hold, f); var rel: Dictionary = fit.get("rel", {})
+	grip = grip.lerp(hold, f); var gun_b := Basis.from_euler(ph.gr); var size: float = Hands.SIZE[who] * fit.k / Soldier.AT[who].k
 	for h in ["l", "r"]:
-		var free: Basis = rel[h]; var on: Basis = (parts["a" + h].basis * parts["f" + h].basis).inverse() * Basis.from_euler(ph.gr)
-		parts["h" + h].basis = Basis(free.get_rotation_quaternion().slerp(on.get_rotation_quaternion(), grip.x if h == "l" else grip.y))
+		var sg := 1.0 if h == "r" else -1.0; var to: Vector3 = ph.R if h == "r" else ph.L; var out := Vector3(sg * 0.55, -0.8, 0.35) if anim != SALUTE or h == "l" else Vector3(1, -0.1, 0); var held: float = grip.y if h == "r" else grip.x; var tight := (hold.y if h == "r" else hold.x) > 0.5
+		var sh := "relax"; var b := Basis.IDENTITY
+		if tight:
+			if anim == DRIVE: sh = "fist"; b = Hands.on_bar(Basis.IDENTITY) if rim.is_empty() else Hands.on_rim(rim.b, rim[h])
+			elif gun == "Sword": sh = "fist"; b = gun_b * Basis(Vector3.RIGHT, deg_to_rad(-72.0)) * Hands.on_grip(Basis.IDENTITY, 1.0)
+			elif h == "r": sh = "trigger"; b = Hands.on_grip(gun_b, 1.0)
+			elif gun in PISTOLS: sh = "hold"; b = Hands.on_grip(gun_b, -1.0)
+			else: sh = "hold"; b = Hands.under(gun_b)
+			var arm: Node3D = parts["a" + h]; var fore: Vector3 = -(arm.basis * parts["f" + h].basis).y if shaped.has("done") else (to - arm.position).normalized()
+			b = Hands.follow(b, fore); _reach(h, to - b * (Hands.MIDDLE[sh] * Vector3(sg, 1, 1)) * size * held, out)
+		else:
+			_reach(h, to, out); var y: Vector3 = (parts["a" + h].basis * parts["f" + h].basis).y; var palm := Vector3(-sg, 0, 0.35); var flex := -0.10
+			match anim:
+				SWIM: sh = "flat"; palm = Vector3(0, 0, -1)
+				SALUTE: if h == "r": sh = "flat"; palm = Vector3(0, -0.75, -0.65); flex = 0.0
+				SIT: palm = Vector3(0, -1, 0); flex = 0.25
+				TALK: palm = Vector3(-sg * 0.8, 0.6, 0.2)
+				CHUTE: sh = "fist"; palm = Vector3(0, 0, -1)
+				RUN: sh = "fist"
+				CHEER: if h == "r": sh = "fist"
+			b = Hands.loose(y, palm, flex)
+		var fo: Basis = parts["a" + h].basis * parts["f" + h].basis; var goal := (fo.inverse() * b).get_rotation_quaternion()
+		parts["h" + h].basis = Basis((parts["h" + h].basis as Basis).get_rotation_quaternion().slerp(goal, maxf(f, 1.0 - exp(-dt * 20.0)) if shaped.has("done") else 1.0))
+		if shaped[h] != sh: shaped[h] = sh; for i in 2: palms[h][i].mesh = Hands.shape("%s_%s_%s" % [h, ["near", "far"][i], sh])
 		var bend: float = ph.kl + ph.tl if h == "l" else ph.kr + ph.tr
 		parts["t" + h].rotation.x = -clampf(bend, -0.7, 0.5)
 	if anim in [IDLE, WALK, RUN, AIM, CROUCH, TALK, SALUTE, CHEER, DANCE]: # feet, or a knee, on the ground
 		var k: float = fit.k; var need := 0.0
 		for q in [[ph.tl, ph.kl], [ph.tr, ph.kr]]: need = maxf(need, maxf((cos(q[0]) * Soldier.THIGH + cos(q[0] + q[1]) * Soldier.SHIN + Soldier.ANKLE) * k, (cos(q[0]) * Soldier.THIGH + 0.07) * k))
 		hip.position.y = need + 0.02 * k + (absf(c) * 0.03 * go if run else 0.0)
-	_copy()
+	shaped.done = true; _copy()
 
 ## Original low-poly take on each gun's silhouette, with a painted band in the military's colour.
 static func weapon_mesh(w: String, f: int) -> ArrayMesh:

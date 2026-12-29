@@ -8,6 +8,7 @@ Only things that are free to share in a public game go in, CC0 if possible. Noth
 | Launcher storm picture and icon | `launcher/back.jpg`, `launcher/winres/icon.png` | Made for Thunder R | `tools/launcher_art` | Our own |
 | V10 engine sounds | `sounds/` | Made from our own recording | `tools/v10.py`, `tools/mower.wav` | Our own |
 | Heads and faces | `assets/people/heads.res`, `face_mask.webp` | Human Base Meshes 1.4.1, by Dan Ulrich and Blender Studio; reshaped, with our own skin, eyes and hair | https://www.blender.org/download/demo-files/ | CC0 |
+| Hands | `assets/people/hands.res` | Human Base Meshes 1.4.1, by Dan Ulrich and Blender Studio; posed into five shapes, with our own skin and gloves | https://www.blender.org/download/demo-files/ | CC0 |
 | Hairstyles, beards, caps and berets | `assets/people/hair_*.res`, `strands.webp` | Made for this game with `art/blender/hair.py` | Our own | Our own |
 | Guns, soldiers, camouflage and sounds | `assets/guns`, `assets/people` and the first scene | Made from scratch for our own Frontline game | Our own pack | Our own |
 | Ridgeback off-roader, guard post, six of the weapons, trees and rocks | `art/blender`, `assets/guns`, `assets/world` | Made for Thunder R | Our own scripts | Our own |
