@@ -2,34 +2,64 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from coach import *
 from styles import STYLE
+from shapes import SHAPE, MODERN, STERN
 arg = sys.argv[sys.argv.index("--") + 1:]; MODEL = arg[0]; T = table()
 def look(m): d = dict(T[m]); return {**T[d["like"]], **d} if "like" in d else d
 S = look(MODEL); Y = {}
 def dig(n):
     d = dict(STYLE[n]); return {**dig(d.pop("like")), **d} if "like" in d else d
 Y = dig(MODEL); g = Y.get
+def digs(n): d = dict(SHAPE.get(n, {})); return {**digs(d.pop("like")), **d} if "like" in d else d
 reset()
 for n, c, r, me, gl in (("paint", (0.25, 0.03, 0.03), .3, .3, 0), ("paint2", (0.03, 0.03, 0.03), .3, 0, 0), ("plastic", (.018, .018, .019), .6, 0, 0), ("rubber", (.013, .013, .013), .85, 0, 0), ("steel", (.1, .1, .105), .5, .7, 0), ("bright", (.75, .75, .77), .15, 1, 0), ("red", (.4, .01, .01), .12, 0, 0), ("amber", (.75, .25, .01), .12, 0, 0), ("seat", (.035, .032, .028), .8, 0, 0), ("under", (.012, .012, .012), .95, 0, 0), ("rim", (.12, .12, .125), .35, .6, 0), ("plate", (.7, .7, .66), .4, 0, 0), ("leather", (.2, .1, .06), .55, 0, 0), ("screen", (.02, .1, .13), .1, 0, 0), ("gloss", (.01, .01, .01), .1, 0, 0), ("caliper", (.4, .02, .01), .3, 0, 0), ("carbon", (.02, .02, .02), .3, 0, 0), ("canvas", (.16, .14, .09), .9, 0, 0), ("glass", (.02, .03, .03), .02, 0, 1), ("tint", (.01, .01, .01), .02, 0, 1), ("lens", (.9, .92, .95), .02, 0, 1)): mat(n, c, r, me, glass=bool(gl))
-B = sorted([[-r[0], *r[1:]] for r in S["body"]]); ys = [r[0] for r in B]; hw, zb, zs, dw, zc = (spline(ys, [r[i] for r in B]) for i in range(1, 6)); Y0, Y1 = ys[0], ys[-1]
+RISE = digs(MODEL).get("rise", {}) # a straighter bonnet than the hitbox has: distance from the middle -> (wing height, bonnet height)
+B = sorted([[-r[0], *r[1:3], RISE.get(r[0], (r[3],))[0], r[4], RISE.get(r[0], (0, r[5]))[1]] for r in S["body"]]); ys = [r[0] for r in B]; hw, zb, zs, dw, zc = (spline(ys, [r[i] for r in B]) for i in range(1, 6)); Y0, Y1 = ys[0], ys[-1]
 AX = [-a for a in S["ax"]]; R = S["r"]; TW = S["tw"]; C0, C1, C2, C3 = (-S["cab"][i] for i in range(4)); H, RX = S["cab"][4], S["cab"][5]; LIFT = S.get("lift", 0.0); SEAT = -S["seat"]; REAR = -S["rear"] if "rear" in S else None; GAP = g("gap", 0.045); SQ = g("square", 0.0)
+if REAR is None and not S.get("open") and not S.get("bed"): H += 0.05 # two-seaters get a slightly taller roof than their hitbox, so that there is a window to look out of
 # ------------------------------------------------ the lower body
-def section(y, n=25):
+SH = {"belt": 0.66, "beltr": 0.015, "hollow": 0.022, "sill": 0.05, "shoulder": 0.035, "lean": 0.030, "wing": (0.030, 0.030), "wingl": (0.62, 0.70), "wingx": 0.52, "ridge": 0.012, "ridgex": 0.62, "ridger": 0.05, "valley": 0.35, "taper": (0.10, 0.07), "taperl": (0.60, 0.50), "waist": 0.012, "sweep": 0.0, "nose": MODERN, "tail": STERN, **digs(MODEL)}
+def fillet(P, k=3, m=2): # a line through the points with each corner rounded by its own radius; always the same number of points, so that rows can be joined up
+    q = []; n = len(P); ins = []
+    for i, (x, z, r) in enumerate(P):
+        p = Vector((x, z, 0))
+        if i in (0, n - 1): ins.append((p, p, p)); continue
+        a = Vector((*P[i - 1][:2], 0)) - p; b = Vector((*P[i + 1][:2], 0)) - p; ins.append((p + a.normalized() * min(r, a.length * 0.48) if a.length > 1e-6 else p, p, p + b.normalized() * min(r, b.length * 0.48) if b.length > 1e-6 else p))
+    for i, (a, p, b) in enumerate(ins):
+        if i in (0, n - 1): q.append(p)
+        else: q += [a * (1 - t) ** 2 + p * 2 * t * (1 - t) + b * t * t for t in [j / k for j in range(k + 1)]]
+        if i < n - 1: e = ins[i + 1][0]; q += [b.lerp(e, j / (m + 1)) for j in range(1, m + 1)]
+    return q
+NOSE, TAIL = (spline([p[0] for p in SH[k]], [p[1] for p in SH[k]]) for k in ("nose", "tail"))
+def bump(y, a, half): t = min(1, abs(y - a) / half); return (1 - t * t) ** 2
+def section(y):
+    """Half of a slice through the car: sill, hollow door, fold line, shoulder, wing top, then the bonnet with its own ridge."""
+    w, b, s, d, c = hw(y), zb(y), zs(y), dw(y), max(zc(y), zs(y) + 0.004)
+    for e, tp, tl in ((Y1, SH["taper"][0], SH["taperl"][0]), (Y0, SH["taper"][1], SH["taperl"][1])): f = max(0, 1 - abs(y - e) / tl); w -= tp * f ** 2.2; d -= tp * 0.6 * f ** 2.2
+    mid = bump(y, (AX[0] + AX[1]) / 2, (AX[0] - AX[1]) * 0.42); w -= SH["waist"] * mid; h = s - b; wf = SH["wing"][0] * bump(y, AX[0], SH["wingl"][0]) + SH["wing"][1] * bump(y, AX[1], SH["wingl"][1])
+    hol = SH["hollow"] * (0.35 + 0.65 * mid); bl = b + (SH["belt"] + SH["sweep"] * (AX[0] - y) / (AX[0] - AX[1])) * h; on = min(1, max(0, (y - C0 + 0.15) / 0.35)); xw = d + (w - d) * SH["wingx"]
+    return fillet([(0, b, 0), (w * 0.70, b, 0.05), (w - SH["sill"], b + 0.015, 0.03), (w - 0.012, b + 0.13 * h, 0.05), (w - hol - 0.006, b + 0.38 * h, 0.13), (w, bl, SH["beltr"]), (w - SH["lean"], s - 0.012, SH["shoulder"]), (xw, s + 0.012 + wf, 0.055), (d, s + (c - s) * SH["valley"] + wf * 0.25, 0.05), (d * SH["ridgex"], s + (c - s) * 0.80 + SH["ridge"] * on * min(1, max(0, (Y1 - y) / 0.6)), SH["ridger"]), (d * SH["ridgex"] * 0.62, c - 0.002, 0.05), (0, c, 0)])
+def section_old(y, n=25):
     w, b, s, d, c = hw(y), zb(y), zs(y), dw(y), max(zc(y), zs(y) + 0.004); h = s - b; k = SQ
     P = [(0, b), (w * 0.6, b), (w - 0.05, b), (w - 0.012, b + 0.05 * h), (w, b + 0.22 * h), (w + g("belly", 0.0), b + 0.52 * h), (w - 0.004 - g("lean", 0.012), b + 0.80 * h), (w - (0.035 - 0.022 * k), s - 0.03 + 0.02 * k), (d + (w - d) * (0.45 + 0.4 * k), s + (c - s) * 0.25 + 0.012), (d * 0.86, s + (c - s) * 0.62 + 0.008), (d * 0.45, c), (0, c)]
     q = bspline([(x, z, 0) for x, z in P], n); q[0].x = 0; q[-1].x = 0; return q
 def body():
-    bm = bmesh.new(); rows = []; N = 92; yy = [Y0 + (Y1 - Y0) * (0.5 - 0.5 * cos(pi * (0.35 * (i / N) + 0.65 * (0.5 - 0.5 * cos(pi * i / N))))) if False else Y0 + (Y1 - Y0) * (0.62 * i / N + 0.38 * (0.5 - 0.5 * cos(pi * i / N))) for i in range(N + 1)]
+    bm = bmesh.new(); rows = []; N = 112; yy = [Y0 + (Y1 - Y0) * (0.5 - 0.5 * cos(pi * (0.35 * (i / N) + 0.65 * (0.5 - 0.5 * cos(pi * i / N))))) if False else Y0 + (Y1 - Y0) * (0.62 * i / N + 0.38 * (0.5 - 0.5 * cos(pi * i / N))) for i in range(N + 1)]
     ends = []
-    for e, y0, sg in ((0, Y0, -1), (1, Y1, 1)): ends.append([(y0 + sg * g("bulge", 0.05) * (1 - (1 - a) ** 2), 1 - a ** 1.6) for a in (0.15, 0.32, 0.5, 0.68, 0.84)])
+    for e, y0, sg in ((0, Y0, -1), (1, Y1, 1)): ends.append([(y0 + sg * g("bulge", 0.03) * (1 - (1 - a) ** 2), 1 - a ** 1.6) for a in (0.15, 0.32, 0.5, 0.68, 0.84)])
     allr = [(p, k) for p, k in ends[0][::-1]] + [(y, 1.0) for y in yy] + ends[1]
     for y, k in allr:
         yc = min(max(y, Y0), Y1); q = section(yc); mz = (q[0].y + q[-1].y) / 2; ring = [Vector((p.x * k, y, mz + (p.y - mz) * k)) for p in q]
         for p in ring: # wheel arches swell a little
             for a in range(2):
                 rr = math.hypot(p.y - AX[a], p.z - R[a]) - R[a] - GAP
-                if rr > -0.12 and p.x > 0.5 * hw(yc): p.x += g("arch", 0.012) * math.exp(-(max(rr, 0) / 0.075) ** 2) * min(1, max(0, (hw(yc) * 1.0 - 0.0) and (p.z - zb(yc)) / 0.1))
-            for zl, dep, ya, yb, wd in g("crease", ()): # folds pressed into the side
+                if rr > -0.12 and p.x > 0.5 * hw(yc): p.x += g("arch", 0.022) * math.exp(-(max(rr, 0) / 0.085) ** 2) * min(1, max(0, (hw(yc) * 1.0 - 0.0) and (p.z - zb(yc)) / 0.1))
+            for zl, dep, ya, yb, wd in (): # the fold is part of the section now
+                # folds pressed into the side
                 if p.x > 0.7 * hw(yc) and ya < y < yb: f = min(1, (y - ya) / 0.35, (yb - y) / 0.35); z = zl[0] + (zl[1] - zl[0]) * (y - ya) / (yb - ya); t = (p.z - z) / wd; p.x -= dep * f * math.exp(-t * t) * (1 if t < 0 else 1 / (1 + 6 * t))
+        for e, sg, pr in ((Y1, 1, NOSE), (Y0, -1, TAIL)): # the face leans and steps as the real one does, fading out along the wings
+            f = max(0, 1 - max(0, (e - y) * sg) / (0.30 + 2.2 * max(p[1] for p in SH["nose" if sg > 0 else "tail"]))) ** 1.4
+            if f > 0:
+                for p in ring: p.y -= sg * f * pr(min(1, max(0, (p.z - zb(yc)) / (max(zc(yc), zs(yc)) - zb(yc)))))
         rows.append([bm.verts.new(p) for p in ring] + [bm.verts.new((-p.x, p.y, p.z)) for p in ring[-2:0:-1]])
     for A, B_ in zip(rows, rows[1:]):
         for i in range(len(A)): j = (i + 1) % len(A); bm.faces.new((A[i], A[j], B_[j], B_[i]))
@@ -37,7 +67,7 @@ def body():
         c = sum((v.co for v in r), Vector()) / len(r); c = bm.verts.new((0, c.y, c.z))
         for i in range(len(r)): bm.faces.new((r[i], r[(i + 1) % len(r)], c))
     near = [v for v in bm.verts if v.co.y > Y1 - g("soft", 0.14) or v.co.y < Y0 + g("soft", 0.14)]
-    for _ in range(g("smooth", 10)): bmesh.ops.smooth_vert(bm, verts=near, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    for _ in range(g("smooth", 1)): bmesh.ops.smooth_vert(bm, verts=near, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     return Skin(bm)
 BODY = body()
 # ------------------------------------------------ the cabin
@@ -51,9 +81,11 @@ def cabin(inn=0.0):
     bm = bmesh.new(); rows = []; N = 76; M = 21; e = 2 / g("corner", 5.0); ya, yb = C3 - 0.10, C0 + 0.10; mid = (C1 + C2) / 2; sweep = g("sweep", 0.16)
     for i in range(N + 1):
         y = ya + (yb - ya) * i / N; row = []; b0 = base(y) - 0.08
+        lid = BODY.tree.ray_cast(Vector((0, y, 3)), Vector((0, 0, -1)))[0]; drop_ = max(0.0, base(y) - lid.z - 0.015) if lid and y < C3 + 0.12 else 0.0 # where a round tail falls away, the roof dives under it
+        b0 -= drop_ * 1.5; sink = drop_ * 2.2 if drop_ else 0.0
         for k in range(M + 1):
             a = pi / 2 * k / M; cx = max(cos(a), 0) ** e; sz = max(sin(a), 0) ** e
-            yh = y + sweep * cx * cx * (1 if y > mid else -0.6) * min(1, abs(y - mid) / 0.45); tz = max(top(yh) - inn, b0 + 0.01) - 0.028 * cx * cx; z = b0 + (tz - b0) * sz
+            yh = y + sweep * cx * cx * (1 if y > mid else -0.6) * min(1, abs(y - mid) / 0.45); tz = max(top(yh) - inn - sink, b0 + 0.01) - 0.028 * cx * cx; z = b0 + (tz - b0) * sz
             xe = bw(y) - max(0, z - base(y)) / max(H - base(mid), 0.1) * (bw(mid) - RX) - inn; row.append(Vector((xe * cx, y, z)))
         rows.append([bm.verts.new(p) for p in row] + [bm.verts.new((-p.x, p.y, p.z)) for p in row[-2::-1]])
     for A, B_ in zip(rows, rows[1:]):
@@ -62,6 +94,19 @@ def cabin(inn=0.0):
     bm.faces.new(rows[0]); bm.faces.new(rows[-1][::-1]); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
     bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if v.co.z > base(min(max(v.co.y, Y0), Y1)) + 0.06], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True); return Skin(bm)
 CAB = cabin()
+if os.environ.get("CLAY"): # only the shape, in seconds: CLAY=folder
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+    def clay(bm, col):
+        me = bpy.data.meshes.new("c"); bm.to_mesh(me); [setattr(p, "use_smooth", True) for p in me.polygons]; o = bpy.data.objects.new("c", me); o.color = (*col, 1); bpy.context.scene.collection.objects.link(o)
+    clay(BODY.bm, (.55, .12, .10)); clay(CAB.bm, (.10, .11, .13))
+    for a in range(2):
+        for s in (-1, 1):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=R[a] + GAP, depth=0.02, location=(s * (hw(AX[a]) - 0.03 + 0.045), AX[a], R[a]), rotation=(0, pi / 2, 0)); bpy.context.object.color = (.01, .01, .01, 1)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=R[a], depth=TW[a], location=(s * (hw(AX[a]) - TW[a] / 2 + 0.035), AX[a], R[a]), rotation=(0, pi / 2, 0)); bpy.context.object.color = (.05, .05, .05, 1)
+    sc = bpy.context.scene; sc.render.engine = "BLENDER_WORKBENCH"; sh = sc.display.shading; sh.light = "STUDIO"; sh.studio_light = "studio.sl"; sh.color_type = "OBJECT"; sh.show_cavity = True; sh.show_specular_highlight = True; sc.render.resolution_x, sc.render.resolution_y = 800, 420; sc.render.image_settings.file_format = "JPEG"
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 60
+    for v, at in (("f", (4.4, 6.6, 2.0)), ("s", (9.0, 0, 0.9)), ("b", (-4.4, -6.6, 2.2))): cam.location = at; cam.rotation_euler = (Vector((0, 0, 0.55)) - Vector(at)).to_track_quat("-Z", "Y").to_euler(); sc.render.filepath = os.environ["CLAY"] + "/" + MODEL.replace(" ", "_") + "_" + v + ".jpg"; bpy.ops.render.render(write_still=True)
+    sys.stdout.flush(); os._exit(0)
 side, front, back, over = (View(BODY, n, u) for n, u in (((1, 0, 0), (0, 0, 1)), ((0, 1, 0), (0, 0, 1)), ((0, -1, 0), (0, 0, 1)), ((0, 0, 1), (0, 1, 0))))
 cside, cover = View(CAB, (1, 0, 0)), View(CAB, (0, 0, 1), (0, 1, 0))
 VIEWS = {"side": side, "front": front, "back": back, "over": over, "cside": cside, "cover": cover}
@@ -71,9 +116,9 @@ def view(v): # "front30" looks from 30 degrees round to the right, "front30/40" 
     ye = Y1 - 0.12 if b == "front" else Y0 + 0.12; z = zs(ye) - 0.08; VIEWS[v] = View(BODY, (sin(a) * cos(p), sg * cos(a) * cos(p), sin(p))).corner((hw(ye), ye, z), z); return VIEWS[v]
 # ---- windows: follow the roof line, a pillar's width inside it
 def windows():
-    P = g("pillar", 0.075); C = [Vector((y, top(y) - 0.012)) for y in [C3 + (C0 - C3) * i / 160 for i in range(161)]]; inn = []
+    P = min(g("pillar", 0.075), 0.050 if REAR is None else 0.062); C = [Vector((y, top(y) - 0.012)) for y in [C3 + (C0 - C3) * i / 160 for i in range(161)]]; inn = []
     for i in range(1, 160): t = (C[i + 1] - C[i - 1]).normalized(); inn.append(C[i] + Vector((t.y, -t.x)) * P)
-    inn.sort(key=lambda p: p.x); lo = lambda y: base(y) + g("sill", 0.035)
+    inn.sort(key=lambda p: p.x); lo = lambda y: base(y) + g("sill", 0.016)
     def zt(y):
         for a, b in zip(inn, inn[1:]):
             if a.x <= y <= b.x: return a.y + (b.y - a.y) * (y - a.x) / max(b.x - a.x, 1e-6)
@@ -104,8 +149,12 @@ def openings(d):
 CAB2 = "paint2" if "roof" in S or g("roof2") else "paint"
 under_ = lambda f: f.normal.z < -0.7 and all(v.co.z < base(min(max(v.co.y, Y0), Y1)) - 0.04 for v in f.verts)
 shell(CAB, 0, CAB2, CAB2, openings(0.026), drop=lambda f, m, d: under_(f) if m != "rubber" else min(d) > 0.012 or (OPEN and abs(f.normal.y) > 0.9))
-LINE = cabin(0.024); shell(LINE, 0, "seat", "seat", openings(0.12), drop=lambda f, m, d: m == "rubber" or under_(f), flip=True)
+if "lining" not in mats: mat("lining", (.30, .29, .27), .9)
+if not OPEN: shell(cabin(0.005), 0, "lining", "lining", openings(0.030), drop=lambda f, m, d: m == "rubber" or under_(f), flip=True) # close behind the outer skin, so that no sky shows between it and the lining
+LINE = cabin(0.024); shell(LINE, 0, "lining", "lining", openings(0.12), drop=lambda f, m, d: m == "rubber" or under_(f), flip=True)
 def pane(v, w, m, r=0.03, mir=True, trim="rubber"):
+    n0 = len(parts.get("hull", ())); lay(v, grow(w, 0.022 if mir else 0.018), [grow(w, -0.010 if mir else -0.004)], t=0.016, off=-0.036, m="plastic", r=r + 0.02, mirror=mir, bev=0.005) # the moulding round the window indoors
+    for o in parts["hull"][n0:]: o["inside"] = 1
     lay(v, grow(w, 0.007), [grow(w, -0.013)], t=0.012, off=0.001, m=trim, r=r, mirror=mir, bev=0.004); lay(v, grow(w, -0.002), t=0.004, off=-0.008, m=m, part="glass", r=r, mirror=mir, bev=0.001, step=0.10, seg=1)
 for i, w in enumerate(WIN): pane(cside, w, "glass" if i == 0 else g("privacy", "glass"), trim=g("wintrim", "rubber"))
 pane(WS, ws, "glass", 0.05, False)
@@ -118,7 +167,7 @@ for a in range(2):
     for s in (-1, 1): cuts.append(drum((AX[a], R[a]), R[a] + GAP, *( (0.50, 1.4) if s > 0 else (-1.4, -0.50))))
 TUB = (C3 + 0.10 if not TWO else max(C3 + 0.1, SEAT - 0.52)) if not S.get("bed") else C3 + 0.06
 x0 = min(dw(C0), dw(TUB), dw(SEAT)) - 0.035
-cuts.append(prism(over, [(-x0, TUB), (x0, TUB), (x0, C0 - 0.05), (-x0, C0 - 0.05)], 0.16, 0.05, "plastic", False)[0])
+ty = [TUB + (C0 - 0.05 - TUB) * i / 12 for i in range(13)]; cuts.append(prism(over, [(-dw(y) + 0.014, y) for y in ty] + [(dw(y) - 0.014, y) for y in ty[::-1]], 0.16, 0.0, "plastic", False)[0]) # the opening follows the curve of the doors
 if S.get("bed"): b = S["bed"]; cuts.append(block((-dw(-2) + 0.02, -b[1] + 0.06, b[2] - 0.12), (dw(-2) - 0.02, -b[0] - 0.05, 2.5), "paint"))
 HOLES = []
 def hole(vn, q, depth, r, m="under", mir=True): cuts.extend(prism(view(vn), q, depth, r, m, mir))
@@ -189,8 +238,8 @@ for v, ye, sg, ax, k in ((front, Y1, -1, 0, "bumpf"), (back, Y0, 1, 1, "bumpr"))
     y = ye + sg * 0.16; z = g(k, zb(y) + 0.60 * (zs(y) - zb(y))); w = hw(y) - 0.03; line(v, [(-w, z), (w, z)], mirror=False); a = AX[ax] - sg * (R[ax] + GAP + 0.03); line(side, [(a, z), (ye + sg * 0.12, z)])
     z = zb(ye) + 0.035; w = hw(ye) * 0.9; lay(v, [(-w, z, .01), (w, z, .01), (w * 0.96, z + 0.05, .01), (-w * 0.96, z + 0.05, .01)], t=0.014, off=0.002, m=g("valance", "plastic"), r=0.01, mirror=False)
 bx = lambda y, k=0.035: dw(y) + k
-if not g("nobonnet"): ya, yb = C0 + 0.02, Y1 - g("bonnet", 0.22); line(over, [(bx(ya), ya)] + [(bx(ya + (yb - ya) * i / 8), ya + (yb - ya) * i / 8) for i in range(1, 9)] + [(bx(yb) * 0.6, yb + 0.03), (0, yb + 0.035)])
-if g("boot") and not S.get("bed"): ya, yb = C3 - 0.02, Y0 + 0.05; line(over, [(bx(ya, 0.0), ya), (bx(yb, 0.0), yb)]); line(back, [(dw(yb), zs(Y0) - 0.03), (dw(yb) - 0.02, g("boot")), (0, g("boot"))])
+if not g("nobonnet"): ya, yb = C0 + 0.02, Y1 - max(g("bonnet", 0.22), SH["nose"][-1][1] * 1.25 + 0.14); line(over, [(bx(ya), ya)] + [(bx(ya + (yb - ya) * i / 8), ya + (yb - ya) * i / 8) for i in range(1, 9)] + [(bx(yb) * 0.6, yb + 0.03), (0, yb + 0.035)])
+if g("boot") and not S.get("bed"): ya, yb = C3 - 0.02, Y0 + 0.05 + SH["tail"][-1][1] * 1.2; dq = SH["taper"][1] + 0.01; line(over, [(bx(ya, 0.0), ya), (bx(yb, 0.0), yb)]); line(back, [(dw(yb) - dq, zs(Y0) - 0.05), (dw(yb) - 0.02 - dq, g("boot")), (0, g("boot"))])
 for a in range(2): # rolled lip round each wheel
     q = [(AX[a] + (R[a] + GAP + k) * cos(radians(t)), R[a] + (R[a] + GAP + k) * sin(radians(t)), 0) for k, ts in ((-0.001, range(-14, 195, 6)), (g("lip", 0.012), range(194, -15, -6))) for t in ts if R[a] + (R[a] + GAP + k) * sin(radians(t)) > zb(AX[a]) + 0.0]
     lay(side, q, t=g("lipt", 0.010), off=0.001, m=g("lipm", "paint"), r=0, step=0.5, bev=0.004)
@@ -212,8 +261,12 @@ box((0.20, 0.10, 0.125) if not SQ else (0.17, 0.09, 0.19), (mx, my, mz + SQ * 0.
 for s in g("wipers", (-1, 1)):
     a = WS.at(0.012); vb = ws[0][1]; wx = ws[1][0]; p0 = Vector(a(s * wx * 0.18 + 0.12, vb + 0.0, 0)); p1 = Vector(a(s * wx * 0.18 - wx * 0.35, vb + 0.10, 0)); rod(p0, p1, 0.006, "plastic", n=6); f = WS.at(0.008); q = [Vector(f(s * wx * 0.18 - wx * 0.62 + wx * 0.85 * i / 6, vb + 0.055 + 0.01 * i / 6, 0)) for i in range(7)]; tube(q, 0.006, "rubber", n=1, bend=0.005)
 fz = g("platef"); bz = g("plateb", zb(Y0) + 0.18)
-if fz: p, n = front.hit(0, fz); box((0.46, 0.010, 0.10), p + Vector((0, 0.012, 0)), "plate", bev=0.003); box((0.48, 0.012, 0.12), p + Vector((0, 0.004, 0)), "plastic", bev=0.004)
-p, n = back.hit(0, bz); box((0.46, 0.010, 0.10), p - Vector((0, 0.010, 0)), "plate", bev=0.003); box((0.48, 0.012, 0.12), p - Vector((0, 0.003, 0)), "plastic", bev=0.004)
+def number(v, z, s):
+    """A number plate on a plinth, clear of the bodywork along its whole width."""
+    ys = [v.hit(x, z + dz)[0].y for x in (-0.23, -0.12, 0, 0.12, 0.23) for dz in (-0.055, 0, 0.055)]; far = max(ys, key=lambda y: y * s); near = min(ys, key=lambda y: y * s); d = min(abs(far - near), 0.08)
+    box((0.48, 0.012 + d, 0.12), (0, far - s * (d / 2 - 0.004), z), "plastic", bev=0.004); box((0.46, 0.010, 0.10), (0, far + s * 0.011, z), "plate", bev=0.003)
+if fz: number(front, fz, 1)
+number(back, bz, -1)
 for x, z, r in g("pipes", ()):
     p, n = back.hit(x, z); y = p.y - 0.02
     for s in ((1, -1) if x else (1,)): lathe([(0.0, r), (0.10, r), (0.10, r * 0.86), (0.0, r * 0.84), (0.0, r)], (s * x, y, z), "bright", axis='y', n=28); lathe([(0.03, r * 0.85), (0.031, 0)], (s * x, y, z), "under", axis='y', n=20)
@@ -222,16 +275,36 @@ for vn, q, r, off, t, m, mir in g("trims", ()): lay(view(vn), q, t=t, off=off, m
 for a in g("boxes", ()): box(a[0], a[1], a[2], rot=a[3] if len(a) > 3 else (0, 0, 0), bev=a[4] if len(a) > 4 else 0.01, seg=3, mirror=a[5] if len(a) > 5 else True)
 for a in g("tubes", ()): tube(a[0], a[1], a[2], mirror=a[3], bend=a[4])
 # ------------------------------------------------ inside
+N0 = len(parts["hull"])
 L = LIFT; FZ = 0.19 + L; EYE = (0.36, H - (0.19 if REAR is not None and not LIFT else 0.13), SEAT - 0.02)
 wide = dw(SEAT) - 0.05; DASH = EYE[2] + 0.60; dt = min(zs(DASH) - 0.0, EYE[1] - 0.30); SW = (-0.36, EYE[2] + 0.40, EYE[1] - 0.45)
 trim = g("trim", "leather")
-box((wide * 2 + 0.05, C0 + 0.18 - TUB, 0.02), (0, (C0 + 0.18 + TUB) / 2, FZ), "seat", bev=0); box((wide * 2, 0.02, 0.9), (0, C0 + 0.12, FZ + 0.40 - 0.05), "under", bev=0) if False else None
-yb = TUB + 0.03; box((wide * 2 + 0.04, 0.03, zs(yb) - FZ - 0.0), (0, yb, (zs(yb) + FZ) / 2 - 0.02), "seat", bev=0.008)
+YK = REAR - 0.30 if REAR is not None else TUB; KICK = 0.20 if TUB < YK - 0.08 else 0.0; YK = YK if KICK else TUB # behind the back seat the floor steps up over the axle, as the bodywork under it does
+box((wide * 2 + 0.05, C0 + 0.18 - YK, 0.02), (0, (C0 + 0.18 + YK) / 2, FZ), "seat", bev=0); box((wide * 2, 0.02, 0.9), (0, C0 + 0.12, FZ + 0.40 - 0.05), "under", bev=0) if False else None
+if KICK: box((wide * 2, YK - TUB, 0.02), (0, (YK + TUB) / 2, FZ + KICK), "seat", bev=0); box((wide * 2, 0.02, KICK), (0, YK, FZ + KICK / 2), "seat", bev=0)
+yb = TUB + 0.03; wb_ = min(wide * 2 + 0.04, bw(yb) * 2 - 0.12); hits = [BODY.tree.ray_cast(Vector((x, y, 3)), Vector((0, 0, -1)))[0] for x in (wb_ / 2, wb_ / 2 - 0.08) for y in (yb - 0.015, yb + 0.015)]; tb_ = min([zs(yb) - 0.04] + [q.z - 0.03 for q in hits if q]) # its corners stay under the bodywork
+box((wb_, 0.03, tb_ - FZ - KICK + 0.02), (0, yb, (tb_ + FZ + KICK) / 2), "seat", bev=0.008)
+if not OPEN and not S.get("bed") and TUB - C3 > 0.12: # carpet over the bodywork behind the seats, or its paint shows indoors
+    y_ = next((C3 + k * 0.02 for k in range(200) if top(C3 + k * 0.02) - zs(C3 + k * 0.02) > 0.13), TUB) # only where the roof is well clear of it, or it would show outside
+    yy_ = [y_ + (TUB + 0.03 - y_) * k / 8 for k in range(9)]; lay(over, [(-(bw(y) - 0.060), y, 0) for y in yy_] + [(bw(y) - 0.060, y, 0) for y in yy_[::-1]], t=0.006, off=0.006, m="seat", r=0, mirror=False, bev=0.001, step=0.08)
 fw = max(C0 + 0.02, DASH + 0.25); box((wide * 2, 0.02, dt - FZ - 0.05), (0, fw, (dt + FZ) / 2 - 0.03), "under", bev=0)
-for sx, hg in ((1, 1),): # door cards with an armrest and a pull
-    y0, y1 = TUB + 0.02, C0 + 0.02; zt_ = lambda y: base(min(max(y, Y0), Y1)) + 0.012
+if True: # door cards with an armrest, a pull, switches, a speaker and a pocket
+    y0, y1 = TUB + 0.02, C0 + 0.02; 
+    def zt_(y): # never higher than the bodywork just outside it, which falls away at a round tail
+        q = BODY.tree.ray_cast(Vector((dw(y) - 0.05, y, 3)), Vector((0, 0, -1)))[0]; z = base(min(max(y, Y0), Y1)) + 0.012; return min(z, q.z + 0.012) if q and y < C3 + 0.40 else z
     plate([(y0, FZ, 0), (y1, FZ, 0), (y1, zt_(y1) - 0.02, 0)] + [(y1 + (y0 - y1) * i / 6, zt_(y1 + (y0 - y1) * i / 6) - 0.02, 0) for i in range(1, 6)] + [(y0, zt_(y0) - 0.02, 0)], t=0.02, bev=0.004, f=lambda u, v, w: (dw(u) - 0.035 - 0.0 * v + w, u, v), cuts=[('u', [y0 + (y1 - y0) * k / 14 for k in range(1, 14)])], m="plastic", r=0, mirror=True)
-    for yy in ([SEAT + 0.10] if TWO else [SEAT + 0.10, REAR + 0.16]): box((0.06, 0.42, 0.05), (dw(yy) - 0.065, yy, dt - 0.20), trim, bev=0.02, seg=3, mirror=True); box((0.025, 0.46, 0.13), (dw(yy) - 0.045, yy, dt - 0.09), trim, bev=0.012, mirror=True)
+    sill = lambda y: zs(y) + max(0.012, (max(zc(y), zs(y) + 0.004) - zs(y)) * max(SH["valley"], 0) + 0.25 * max(SH["wing"][0] * bump(y, AX[0], SH["wingl"][0]) + SH["wing"][1] * bump(y, AX[1], SH["wingl"][1]), 0)) + 0.006
+    ys_ = max(y0, min(p[0] for w in WIN for p in w) + 0.07) if WIN else y0; sy_ = [ys_ + (y1 - ys_) * i / 16 for i in range(17)]; tube([(min(dw(y) - 0.040, bw(y) - 0.052), y, sill(y) - 0.022) for y in sy_], 0.034, "plastic", mirror=True, n=12, bend=0) # a padded top to the door, right up to the glass
+    def card(a, b): # a in front, b behind
+        h = dt - FZ; ln = a - b; mid = (a + b) / 2; pl = lambda q, off, m, t_=0.014, r=0.03: plate([(y, z, r) for y, z in q], t=t_, bev=0.005, f=lambda u, v, w: (dw(u) - off + w, u, v), cuts=[('u', [b + ln * k / 8 for k in range(1, 8)])], m=m, r=r, mirror=True)
+        pl([(b + .04, FZ + .50 * h), (a - .04, FZ + .56 * h), (a - .06, FZ + .84 * h), (b + .05, FZ + .84 * h)], 0.050, trim); pl([(b + .05, FZ + .05), (a - .22, FZ + .05), (a - .26, FZ + .25 * h), (b + .07, FZ + .25 * h)], 0.074, "plastic", 0.012); pl([(b + .05, FZ + .03), (a - .03, FZ + .03), (a - .03, FZ + .36 * h), (b + .05, FZ + .36 * h)], 0.048, "seat", 0.010, 0.02)
+        am = b + ln * 0.44; box((0.085, ln * 0.62, 0.050), (dw(am) - 0.088, am, FZ + .46 * h), trim, bev=0.020, seg=4, mirror=True); tube([(dw(am) - .055, am + ln * .20, FZ + .47 * h), (dw(am) - .098, am + ln * .22, FZ + .62 * h), (dw(am) - .098, am + ln * .30, FZ + .70 * h), (dw(am) - .055, am + ln * .33, FZ + .72 * h)], 0.011, "plastic", mirror=True, n=8, bend=0.03)
+        for k in range(3): box((0.024, 0.026, 0.008), (dw(am) - 0.092, am + ln * 0.24 - k * 0.036, FZ + .46 * h + 0.027), "gloss", bev=0.003, mirror=True)
+        hy = a - ln * 0.20; box((0.006, 0.120, 0.040), (dw(hy) - 0.060, hy, FZ + .74 * h), "plastic", bev=0.010, mirror=True); box((0.012, 0.085, 0.016), (dw(hy) - 0.068, hy - .008, FZ + .745 * h), "bright", bev=0.005, seg=3, mirror=True)
+        py = a - .115
+        if ln > .55: lathe([(0, .078), (-.010, .078), (-.012, .070), (-.004, .068)], (dw(py) - 0.056, py, FZ + .20 * h + .02), "steel", axis='x', n=36, mirror=True); lathe([(-.005, .069), (-.006, 0)], (dw(py) - 0.056, py, FZ + .20 * h + .02), "under", axis='x', n=36, mirror=True); [lathe([(-.007, rr), (-.010, rr - .003), (-.007, rr - .006)], (dw(py) - 0.056, py, FZ + .20 * h + .02), "steel", axis='x', n=28, mirror=True) for rr in (.056, .042, .028, .014)]
+    card(min(DF, DASH + 0.02), DR if TWO else BP)
+    if not TWO: card(BP - 0.06, max(TUB + 0.05, REAR - 0.30))
 # dashboard: a soft top, a cowl over the dials, a screen, vents and a glovebox
 box((wide * 2 + 0.02, fw - DASH + 0.05, 0.07), (0, (fw + DASH) / 2 - 0.02, dt - 0.035), "plastic", bev=0.03, seg=4); box((wide * 2, 0.16, 0.20), (0, DASH + 0.075, dt - 0.15), "plastic", bev=0.04, seg=4); box((wide * 2 - 0.02, 0.03, 0.055), (0, DASH - 0.008, dt - 0.115), trim, bev=0.012, seg=3)
 box((0.34, 0.15, 0.05), (-0.36, DASH + 0.02, dt + 0.030), "plastic", bev=0.022, seg=4); box((0.29, 0.02, 0.085), (-0.36, DASH + 0.035, dt - 0.018), "plastic", bev=0.01); 
@@ -260,7 +333,9 @@ if REAR is not None:
     if g("bench", 1): # one long seat in the back
         w = min(wide * 2 - 0.16, 1.24); box((w, 0.48, 0.15), (0, REAR + 0.02, FZ + 0.16), trim, bev=0.05, seg=4, rot=(5, 0, 0)); box((w, 0.13, 0.58), (0, REAR - 0.27, FZ + 0.45), trim, bev=0.05, seg=4, rot=(14, 0, 0)); [box((0.25, 0.08, 0.15), (x, REAR - 0.36, min(FZ + 0.80, H - 0.24)), trim, bev=0.035, seg=4) for x in (-0.36, 0.36)]; [box((0.012, 0.02, 0.50), (x, REAR - 0.198, FZ + 0.45), "under", bev=0.002, rot=(14, 0, 0)) for x in (-0.2, 0.2)]
 sy = min(REAR - 0.36, C2 - 0.02) if REAR is not None else SEAT - 0.45; bk = max(C3 + 0.02, TUB)
-if sy > bk + 0.05: box((dw(sy) * 2 - 0.08, sy - bk + 0.1, 0.03), (0, (sy + bk) / 2, min(zs(bk), zs(sy)) - 0.015), "seat", bev=0.006)
+if sy > bk + 0.05: # the parcel shelf, its corners under the bodywork
+    ws_ = min(dw(sy) * 2 - 0.08, dw(bk) * 2 - 0.16); hits = [BODY.tree.ray_cast(Vector((ws_ / 2 * k, y, 3)), Vector((0, 0, -1)))[0] for k in (1, 0.85, 0.6) for y in (bk - 0.02, bk + 0.04, bk + 0.12)]
+    box((ws_, sy - bk + 0.07, 0.03), (0, (sy + bk + 0.03) / 2, min([zs(bk) - 0.015, zs(sy) - 0.015] + [q.z - 0.035 for q in hits if q]), ), "seat", bev=0.006)
 if not OPEN: box((0.22, 0.025, 0.06), (0, C1 + 0.02, top(C1) - 0.085), "plastic", bev=0.02, seg=4); box((0.20, 0.003, 0.048), (0, C1 + 0.006, top(C1) - 0.085), "bright", bev=0.001)
 else: box((0.22, 0.025, 0.06), (0, C1 + 0.06, top(C1) - 0.09), "plastic", bev=0.02, seg=4); [tube([(s * 0.36 - 0.13, SEAT - 0.46, zs(SEAT) - 0.05), (s * 0.36 - 0.13, SEAT - 0.44, zs(SEAT) + 0.13), (s * 0.36 + 0.13, SEAT - 0.44, zs(SEAT) + 0.13), (s * 0.36 + 0.13, SEAT - 0.46, zs(SEAT) - 0.05)], 0.018, "bright", bend=0.08) for s in (-1, 1)]
 # steering wheel
@@ -273,6 +348,7 @@ torus(0.178, 0.0145, g("rimm", "plastic"), "sw", SW); box((0.12, 0.045, 0.10), S
 for a in (188, 352, 270): e = Vector(SW) + Vector((0.172 * cos(radians(a)), 0, 0.172 * sin(radians(a)))); m_ = (Vector(SW) + e) / 2; box((0.12, 0.014, 0.032), m_, g("spokem", "steel"), "sw", rot=(0, -a, 0), bev=0.005)
 rod(Vector(SW) + Vector((0, 0.02, 0)), (SW[0], DASH + 0.10, dt - 0.12), 0.028, "plastic")
 for s in (-1, 1): rod(Vector(SW) + Vector((s * 0.04, 0.05, 0.0)), Vector(SW) + Vector((s * 0.15, 0.055, 0.02)), 0.006, "plastic", n=6)
+for o in parts["hull"][N0:] + parts.get("sw", []): o["inside"] = 1 # no road dirt in here
 # ------------------------------------------------ wheels
 def wheel(part, at, s, r, w):
     k = g("wheel", {}); RR = r * k.get("size", 0.72); h = w / 2; tw_ = h - 0.004; q = "_w"; rm = k.get("m", "rim"); D = k.get("dish", 0.03)

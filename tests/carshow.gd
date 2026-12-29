@@ -17,7 +17,8 @@ func _init() -> void:
 		var c = V.new(); M.add_child(c); c.setup({"id": "show", "model": m, "fac": 0, "pos": Vector3(at.x, W.height(at), at.y), "yaw": atan2(-dir.x, -dir.y)}); var ps := []
 		for s in mini(2, c.spec.seats): var p = PP.new(); M.add_child(p); p.setup("s%d" % s, 0, 0, 0, "", {"hat": "none", "style": ["fade", "long curly"][s], "body": ["man", "woman"][s], "gear": ["belt", "gloves"], "skin": ["a9714b", "8a5a3c"][s]}); p.ride = c; p.ride_seat = s; p.anim = PP.DRIVE if s == 0 else PP.SIT; p.low = clampf((1.75 - c.eye(s).y) / 0.35, 0.0, 1.0); c.riders[s] = "s%d" % s; ps.append(p)
 		var L: float = c.spec.size.z
-		for v in [["f", Vector3(-0.62, 0.30, -0.95), 34.0], ["b", Vector3(0.75, 0.42, 0.95), 34.0], ["e", Vector3.ZERO, 75.0]]:
+		if OS.has_environment("MUD"): c.muck = float(OS.get_environment("MUD")) # how dirty it is, 0 to 1
+		for v in [["f", Vector3(-0.62, 0.30, -0.95), 34.0], ["b", Vector3(0.75, 0.42, 0.95), 34.0], ["r", Vector3(0.62, 0.30, -0.95), 34.0], ["c", Vector3(-0.75, 0.42, 0.95), 34.0], ["e", Vector3.ZERO, 75.0]]:
 			cam.fov = v[2]
 			for i in 70 if v[0] == "f" else 25:
 				await process_frame; cam.make_current(); var q: Vector3 = c.global_position

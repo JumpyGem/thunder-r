@@ -40,9 +40,13 @@ static func skin_mat(lk: Dictionary) -> ShaderMaterial:
 static func tune(m: ShaderMaterial, lk: Dictionary) -> void:
 	var s := PackedFloat32Array(); s.resize(14); var g: Array = lk.get("face", []); for i in mini(14, g.size()): s[i] = clampf(float(g[i]), -1.0, 1.0)
 	m.set_shader_parameter("s", s); m.set_shader_parameter("male", clampf(float(lk.get("male", 0.0 if lk.get("body", "man") == "woman" else 1.0)), 0.0, 1.0)); var h := Color(lk.get("hair", "2b1d14"))
-	m.set_shader_parameter("skin", Color(lk.get("skin", "c98f6b"))); m.set_shader_parameter("hair", h); m.set_shader_parameter("brow", Color(lk.get("brow", h.darkened(0.25).to_html(false)))); m.set_shader_parameter("brows", float(lk.get("brows", 1.0)))
+	m.set_shader_parameter("skin", Color(lk.get("skin", "c98f6b"))); m.set_shader_parameter("hair", h); m.set_shader_parameter("brow", Color(lk.get("brow", h.darkened(0.25 + 0.3 * h.get_luminance()).to_html(false)))); m.set_shader_parameter("brows", float(lk.get("brows", 1.0)))
 	m.set_shader_parameter("stubble", BEARDS.get(lk.get("beard", "none"), BEARDS.none)[1]); m.set_shader_parameter("scalp", HAIR.get(lk.get("style", "short"), HAIR.short)[2]); m.set_shader_parameter("fade", HAIR.get(lk.get("style", "short"), HAIR.short)[3]); m.set_shader_parameter("freckles", float(lk.get("freckles", 0.0))); m.set_shader_parameter("paint", int(lk.get("paint", 0)))
 	m.set_shader_parameter("masked", 1.0 if lk.get("masked", false) else 0.0); m.set_shader_parameter("lipstick", 1.0 if lk.has("lips") else 0.0); m.set_shader_parameter("lipcol", Color(lk.get("lips", "a02030")))
+
+## Moves the face: how shut the eyes are, where they look (right, up, in radians), and how open the mouth is.
+static func live(n: Node3D, v: Vector4, smile := 0.0) -> void:
+	var m: ShaderMaterial = n.get_meta("skin"); m.set_shader_parameter("live", v); m.set_shader_parameter("smile", smile); (n.get_meta("eye") as ShaderMaterial).set_shader_parameter("live", v)
 
 static func hair_mat(lk: Dictionary, beard := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = _res("res://shaders/hair.gdshader"); m.set_shader_parameter("tex", _res("res://assets/people/strands.webp")); var h := Color(lk.get("hair", "2b1d14")); m.set_shader_parameter("hair", h); var g: Array = lk.get("face", []); m.set_shader_parameter("wide", float(g[12]) if g.size() > 12 else 0.0)
@@ -63,10 +67,11 @@ static func head(lk: Dictionary) -> Node3D:
 	var n := Node3D.new(); n.transform = seat(lk.get("body", "man")); var m := skin_mat(lk); n.set_meta("skin", m)
 	for e in [["near", 0.0, 5.0], ["mid", 5.0, 22.0], ["far", 22.0, 420.0]]:
 		var mi := MeshInstance3D.new(); mi.mesh = _part(e[0]); mi.material_override = m; mi.visibility_range_begin = e[1]; mi.visibility_range_end = e[2]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if e[0] == "mid" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(mi)
-	var ey := MeshInstance3D.new(); ey.mesh = _part("eyes"); var em := ShaderMaterial.new(); em.shader = _res("res://shaders/eye.gdshader"); em.set_shader_parameter("iris", Color(lk.get("eyes", "5a3a22"))); em.set_shader_parameter("male", m.get_shader_parameter("male")); ey.material_override = em; ey.visibility_range_end = 22.0; ey.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(ey); n.set_meta("eye", em)
+	var ey := MeshInstance3D.new(); ey.mesh = _part("eyes"); var em := ShaderMaterial.new(); em.shader = _res("res://shaders/eye.gdshader"); em.set_shader_parameter("iris", Color(lk.get("eyes", "5a3a22"))); em.set_shader_parameter("male", m.get_shader_parameter("male")); ey.material_override = em; n.set_meta("eye", em); live(n, Vector4(0.1, 0, 0, 0)); ey.visibility_range_end = 22.0; ey.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(ey); n.set_meta("eye", em)
 	var grown := []; var st: Array = HAIR.get(lk.get("style", "short"), HAIR.short); if st[1] != "": grown.append([st[1], hair_mat(lk)])
 	if BEARDS.get(lk.get("beard", "none"), BEARDS.none)[2]: grown.append(["beard", hair_mat(lk, true)])
 	if lk.get("masked", false): grown = [] # tucked into the mask
+	n.set_meta("hair", grown.map(func(g): return g[1]))
 	for g in grown:
 		for far in [false, true]:
 			var mi := MeshInstance3D.new(); mi.mesh = _hair(g[0], far); mi.material_override = g[1]; mi.visibility_range_begin = 7.0 if far else 0.0; mi.visibility_range_end = 90.0 if far else 7.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if far else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; n.add_child(mi)

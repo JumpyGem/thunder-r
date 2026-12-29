@@ -8,6 +8,10 @@ const SIZE := {"man": 0.96, "woman": 0.85}
 const MIDDLE := {"fist": Vector3(0.015, -0.090, -0.024), "trigger": Vector3(0.015, -0.092, -0.024), "hold": Vector3(0.0157, -0.106, -0.040)}
 const GRIP := Vector3(0.0, -0.066, 0.062)      # the middle of the pistol grip on the M4, from the middle of the gun
 const UNDER := Vector3(0.0, 0.044, -0.005)     # from the middle of the left hand to the middle of the barrel cover
+## How much further forward than the player's own the left hand goes on each gun, and how far below the middle of the barrel cover its underside is.
+const REACH := {"M4A1": Vector3(0, -0.006, -0.075), "AK-47": Vector3(0, -0.008, -0.045), "MP5": Vector3(0, -0.008, -0.035), "M24": Vector3(0, -0.006, -0.06), "SCAR-H": Vector3(0, -0.006, -0.03), "M82": Vector3(0, -0.006, -0.03), "M249": Vector3(0, -0.006, -0.02)}
+## How high the sight is above the middle of the gun.
+const SIGHT := {"AK-47": 0.066, "MP5": 0.0665, "M1014": 0.061, "M249": 0.1035, "SCAR-H": 0.1, "P90": 0.132}
 static var all: ArrayMesh = null
 static var shapes := {}
 static var mats := {}
@@ -26,7 +30,6 @@ static func material(glove: bool, col: Color) -> ShaderMaterial:
 ## Adds both hands to a skeleton. Bones 15 and 16 are the cuffs, 17 and 18 the hands.
 static func add(s: Skeleton3D, who: String, tall: float, glove: bool, col: Color) -> Dictionary:
 	var out := {}; var z := Transform3D(Basis.from_scale(Vector3.ONE * SIZE[who] * tall), Vector3.ZERO)
-	for i in 4: s.add_bone("hand%d" % i)
 	for i in 2:
 		var sk := Skin.new(); sk.add_bind(15 + i, z); sk.add_bind(17 + i, z); var pair := []
 		for far in 2:
@@ -39,7 +42,7 @@ static func _fit(x: Vector3, y: Vector3) -> Basis: var a := x.normalized(); var 
 
 ## Which way a hand faces when it holds a gun: b is the gun's own turn, sg is 1 for the right hand.
 static func on_grip(b: Basis, sg: float) -> Basis: return b * _fit(Vector3(0, 0.966, -0.259) * sg, Vector3.BACK)
-static func under(b: Basis) -> Basis: return b * _fit(Vector3(0, 0, 1), Vector3(-1, -0.35, 0))
+static func under(b: Basis) -> Basis: return b * Basis(_fit(Vector3(0, 0, 1), Vector3(-1, -0.75, 0)).z, -0.45) * _fit(Vector3(0, 0, 1), Vector3(-1, -0.75, 0)) # the fingers point up and a little forward
 ## The same for a steering wheel: at is where on the rim (0 is right, going round to the left), t how the wheel is tilted.
 static func on_rim(t: Basis, at: float) -> Basis: return t * _fit(Vector3(-sin(at), cos(at), 0), Vector3.BACK)
 static func on_bar(b: Basis) -> Basis: return b * _fit(Vector3(-1, 0, 0), Vector3(0, 0.25, 1))

@@ -12,6 +12,13 @@ var cap: CapsuleShape3D
 var pitch := 0.0
 var yaw := 0.0
 var crouch := false
+var prone := false
+var peek := 0.0      # leaning: -1 left, 1 right
+var held_c := 0.0
+var dip := 0.0       # knees giving after a landing
+var strafe := 0.0
+## The small things others should see: which way you lean, whether you are reloading, and how high you look.
+func manner() -> int: return (1 if peek > 0.4 else (2 if peek < -0.4 else 0)) + (4 if reload > 0 else 0) + clampi(roundi((pitch + 1.2) / 2.4 * 15.0), 0, 15) * 8
 var anim := 0
 var slot := 0
 var weapon := ""
@@ -36,6 +43,9 @@ var chase := true          # outside view in vehicles, until C is pressed
 var chase_yaw := 0.0
 var idle := 9.0
 var ride_t := 0.0
+var hustle := 0.0
+var heave := 0.0
+var climb_from := Transform3D.IDENTITY   # where your eyes were when you began to climb in, seen from the machine
 var lead := Vector2.ZERO
 var used := 0.0
 var sens := 0.0022
@@ -195,7 +205,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("reload"):
 		if veh: main.hud.next_track()
 		elif weapon != "" and D.WEAPONS[weapon].mag > 0 and reload <= 0 and mag[weapon] < D.WEAPONS[weapon].mag and q().weapons[weapon] > mag[weapon]: reload = D.WEAPONS[weapon].reload; re_step = 0
-	if e.is_action_pressed("crouch"): crouch = not crouch
+	if e.is_action_pressed("crouch") and not veh:
+		if prone: prone = false; crouch = true
+		else: crouch = not crouch
+	if e.is_action_pressed("prone") and not e.is_echo() and not veh and ok() and is_on_floor(): prone = not prone; crouch = false
 	if e.is_action_pressed("tower") and veh and seat == 0: main.atc.call_tower()
 	if e.is_action_pressed("field") and veh and seat == 0: main.atc.next_tower()
 	if veh and veh.kind == "jet" and seat == 0:
@@ -285,10 +298,19 @@ func _physics_process(dt: float) -> void:
 		else: _ride(dt, typing); _look(dt); _scan_use(dt, typing); return
 	rotation.y = yaw
 	var iv := Vector2.ZERO if typing or not ok() and q().status == "down" else Input.get_vector("left", "right", "fwd", "back")
-	if q().status == "down": anim = 4; iv = Vector2.ZERO
+	if q().status == "down": anim = 4; iv = Vector2.ZERO; prone = false
+	held_c = held_c + dt if Input.is_action_pressed("crouch") and not typing else 0.0
+	if held_c > 0.45 and not prone and is_on_floor(): prone = true; crouch = false
+	if swimming_deep(): prone = false
+	var side := 0.0
+	if Input.is_action_pressed("look") and not typing and ok() and not chute: side = signf(iv.x) if absf(iv.x) > 0.3 else 0.0; iv.x = 0.0
+	if side != 0.0: # not through a wall
+		var room := _ray(global_position + Vector3(0, cam.position.y, 0), global_basis.x * side, 0.62)
+		if room: side *= clampf((global_position + Vector3(0, cam.position.y, 0)).distance_to(room.position) - 0.22, 0.0, 0.4) / 0.4
+	peek = lerpf(peek, side, 1.0 - exp(-dt * 9.0)); if absf(peek) < 0.002: peek = 0.0
 	var tired: bool = q().rest < 12 or q().food < 5
-	var run: bool = Input.is_action_pressed("run") and iv.y < -0.1 and not crouch and not tired and aim < 0.3
-	var sp := 6.6 if run else (1.9 if crouch else (2.4 if aim > 0.5 else 3.7))
+	var run: bool = Input.is_action_pressed("run") and iv.y < -0.1 and not crouch and not prone and not tired and absf(peek) < 0.3 and aim < 0.3
+	var sp := 6.6 if run else (0.95 if prone else 1.9 if crouch else (2.4 if aim > 0.5 else 3.7))
 	if tired: sp *= 0.75
 	var gh := W.height(Vector2(global_position.x, global_position.z))
 	var swim: bool = gh < -1.2 and global_position.y < -0.9
@@ -302,8 +324,11 @@ func _physics_process(dt: float) -> void:
 		velocity.y = lerpf(velocity.y, clampf((-1.25 - global_position.y) * 3, -2, 2), dt * 4)
 	elif on:
 		if air > 0.9 and velocity.y > -1: _fall()
+		if air > 0.12: dip = clampf(air, 0.2, 1.0)
 		air = 0
-		if Input.is_action_just_pressed("jump") and not typing and ok(): velocity.y = 4.4; crouch = false
+		if Input.is_action_just_pressed("jump") and not typing and ok():
+			if prone: prone = false; crouch = true
+			else: velocity.y = 4.4; crouch = false
 	else:
 		velocity.y = maxf(velocity.y - 12.5 * dt, -52.0)
 		if jumper and not chute and (global_position.y - gh < 120.0 or Input.is_action_just_pressed("jump") and not typing): chute = true; _play("swing", -8)
@@ -321,19 +346,22 @@ func _physics_process(dt: float) -> void:
 	if global_position.y < gh - 1.5: global_position.y = gh + 0.2; velocity.y = 0
 	if q().status == "jail": _cell()
 	var fl := Vector2(velocity.x, velocity.z).length()
-	if q().status != "down": anim = 12 if chute else 6 if swim else (5 if crouch else (2 if fl > 4.6 else (1 if fl > 0.6 else (3 if aim > 0.5 else 0))))
+	if q().status != "down": anim = 12 if chute else 6 if swim else Person.JUMP if not on and air_t > 0.12 else (Person.PRONE if prone else 5 if crouch else (2 if fl > 4.6 else (1 if fl > 0.6 else (3 if aim > 0.5 else 0))))
 	if main.fun.dancing: anim = Person.DANCE
+	air_t = 0.0 if on or swim else air_t + dt; dip = move_toward(dip, 0.0, dt * 3.2); strafe = lerpf(strafe, iv.x * minf(fl / 3.0, 1.0), 1.0 - exp(-dt * 8.0))
 	step_d += fl * dt
-	if on and step_d > (2.3 if run else 1.7): step_d = 0; _play("step", -26 if crouch else -17)
-	bob += fl * dt * 1.9
-	var h := 0.45 if q().status == "down" else (1.02 if crouch else 1.62)
-	cap.height = 1.15 if crouch else 1.75
+	if on and step_d > (2.3 if run else 1.7): step_d = 0; _play("step", -26 if crouch or prone else -17)
+	bob += fl * dt * (3.2 if prone else 1.9)
+	var h := 0.45 if q().status == "down" else (0.40 if prone else 1.02 if crouch else 1.62)
+	cap.height = 0.62 if prone else 1.15 if crouch else 1.75
 	shape.position.y = cap.height / 2
-	cam.position = cam.position.lerp(Vector3(sin(bob) * 0.018, h + absf(cos(bob)) * 0.03, 0) if not main.fun.dancing else Vector3(0, 2.1, 0) + Basis(Vector3.RIGHT, pitch) * Vector3(0, 0.1, 3.4), minf(1, dt * 12))
+	cam.position = cam.position.lerp(Vector3(sin(bob) * (0.035 if prone else 0.018) + peek * (0.22 if prone else 0.40), h + absf(cos(bob)) * (0.012 if prone else 0.03) - absf(peek) * 0.07 - sin(dip * PI) * 0.10, 0) if not main.fun.dancing else Vector3(0, 2.1, 0) + Basis(Vector3.RIGHT, pitch) * Vector3(0, 0.1, 3.4), minf(1, dt * 12))
 	_look(dt)
 	_weapon(dt, typing or run or swim)
 	_scan_use(dt, typing)
 
+var air_t := 0.0
+func swimming_deep() -> bool: return W.height(Vector2(global_position.x, global_position.z)) < -0.5 and global_position.y < 0.0
 func _fall() -> void: G.act("hit", {"target": G.me, "dmg": (air - 0.9) * 90})
 
 ## Step up small ledges such as doorsteps and kerbs.
@@ -360,7 +388,7 @@ func _look(dt: float) -> void:
 	kick = lerpf(kick, 0, minf(1, dt * 9))
 	flash.light_energy = maxf(0, flash.light_energy - dt * 60)
 	if veh: return
-	cam.rotation = Vector3(pitch + kick * 0.02, 0, 0)
+	cam.rotation = Vector3(pitch + kick * 0.02, 0, -peek * 0.24 - strafe * 0.012 + (sin(bob) * 0.012 if prone else 0.0))
 
 # ------------------------------------------------------------ weapons
 func _weapon(dt: float, blocked: bool) -> void:
@@ -387,7 +415,12 @@ func _weapon(dt: float, blocked: bool) -> void:
 		_reload_pose(clampf(1.0 - reload / w.reload, 0, 1))
 		if reload <= 0: mag[weapon] = mini(w.mag, q().weapons[weapon])
 		return
-	if blocked and view: view.rotation.x -= 0.35 if anim == 2 else 0.0
+	hustle = lerpf(hustle, 1.0 if anim == 2 else 0.0, 1.0 - exp(-dt * 9.0))
+	if hustle > 0.01: # running: the gun comes across the body and swings with the arms
+		view.position += Vector3(-0.05 + sin(bob) * 0.030, -0.05 + absf(cos(bob)) * 0.022, 0.03) * hustle; view.rotation += Vector3(-0.22 + sin(bob * 2.0) * 0.03, 0.55 + sin(bob) * 0.06, 0.20 + sin(bob) * 0.05) * hustle * (0.55 if w.slot != 0 else 1.0)
+	var fly := clampf(velocity.y / 5.0, -1.0, 1.0) if air_t > 0.05 else 0.0; heave = lerpf(heave, fly, 1.0 - exp(-dt * 10.0))
+	view.position.y += (-heave * 0.030 - sin(dip * PI) * 0.045) * (1.0 - aim * 0.6); view.rotation.x += (heave * 0.10 - sin(dip * PI) * 0.09) * (1.0 - aim * 0.6)
+	view.position += Vector3(-strafe * 0.010, 0, 0) * (1.0 - aim); view.rotation.z -= (strafe * 0.05 + peek * 0.10) * (1.0 - aim)
 	if not can or cool > 0: return
 	if not (Input.is_action_pressed("fire") if w.auto else Input.is_action_just_pressed("fire")): return
 	cool = 60.0 / w.rpm
@@ -400,7 +433,7 @@ func _weapon(dt: float, blocked: bool) -> void:
 	mag[weapon] -= 1
 	q().weapons[weapon] = maxi(0, q().weapons[weapon] - 1)
 	ammo_dirty = 1.0
-	var sprd: float = deg_to_rad(w.spread) * (1.0 if aim > 0.8 else 3.2) * (1.6 if anim in [1, 2] else 1.0) * (0.7 if crouch else 1.0)
+	var sprd: float = deg_to_rad(w.spread) * (1.0 if aim > 0.8 else 3.2) * (1.6 if anim in [1, 2] or prone and Vector2(velocity.x, velocity.z).length() > 0.4 else 1.0) * (0.5 if prone else 0.7 if crouch else 1.0)
 	var hush := quiet()
 	for i in w.get("pellets", 1):
 		var sp := sprd if not w.has("pellets") else deg_to_rad(2.4 if aim > 0.8 else 3.4)
@@ -418,7 +451,7 @@ func _weapon(dt: float, blocked: bool) -> void:
 	elif weapon == "M24": get_tree().create_timer(0.55).timeout.connect(func(): if weapon == "M24" and gun.visible: _case(w))
 	flash.light_energy = 5 if not hush else 0.4
 	kick = minf(kick + w.rec, 5)
-	pitch = clampf(pitch + deg_to_rad(w.rec) * (0.5 if aim > 0.8 else 0.8) * (0.7 if crouch else 1.0), -1.5, 1.5)
+	pitch = clampf(pitch + deg_to_rad(w.rec) * (0.5 if aim > 0.8 else 0.8) * (0.45 if prone else 0.7 if crouch else 1.0), -1.5, 1.5)
 	yaw += deg_to_rad(randf_range(-0.4, 0.4) * w.rec)
 
 ## Weight: the gun springs back when fired, trails behind quick turns, breathes, and comes up from below when drawn.
@@ -544,7 +577,7 @@ func enter(v: Vehicle, st: int) -> void:
 	third = chase
 	ars.p = self; ars.enter(v)
 	aim_d = Vector2(v._yaw(), 0); aim_idle = 9.0
-	chase_yaw = v._yaw(); idle = 9.0; ride_t = 0.0
+	chase_yaw = v._yaw(); idle = 9.0; ride_t = 0.0; prone = false; peek = 0.0; climb_from = v.global_transform.affine_inverse() * cam.global_transform
 
 var ars := Arsenal.new()
 var lean := Vector2.ZERO
@@ -715,6 +748,9 @@ func _view(dt: float) -> void:
 	else:
 		if veh.kind == "jet": e.x -= signf(yaw) * 0.15 * smoothstep(1.1, 2.5, absf(yaw)) # leans out to see past the seat
 		cam.global_transform = Transform3D(veh.global_basis * look, veh.global_transform * e)
+		if ride_t < 0.55 and climb_from.origin.length() < 9.0: # ducks in and settles into the seat
+			var u := smoothstep(0.0, 0.55, ride_t); var a: Transform3D = veh.global_transform * climb_from; var to := cam.global_transform
+			cam.global_transform = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), u)), a.origin.lerp(to.origin, u) - Vector3(0, sin(u * PI) * 0.18, 0))
 	cam.rotate_object_local(Vector3.RIGHT, kick * 0.01)
 	if Input.is_action_pressed("aim") and not main.hud.busy(): cam.fov = lerpf(cam.fov, 35, dt * 8)
 	else: cam.fov = lerpf(cam.fov, 78 + clampf(absf(veh.speed) * 0.12, 0, 14), dt * 5)

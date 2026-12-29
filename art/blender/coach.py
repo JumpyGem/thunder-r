@@ -97,7 +97,10 @@ def shell(skin, thick, outer, inner, cuts, part="hull", drop=None, flip=False):
     """Turns a skin into bodywork: a wall of some thickness with holes cut in it. Paint keeps the smooth light of the uncut surface.
     With no thickness it is a single sheet, and drop(face, material, depths) says which of the cut faces to throw away."""
     bm = skin.bm.copy(); dup = {"geom": []} if not thick else bmesh.ops.duplicate(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:]); vs = [g for g in dup["geom"] if isinstance(g, bmesh.types.BMVert)]; fs = [g for g in dup["geom"] if isinstance(g, bmesh.types.BMFace)]
-    for v in vs: v.co -= v.normal * thick
+    push = {v: -v.normal * thick for v in vs}
+    for _ in range(14 if vs else 0): push = {v: (d + sum((push[e.other_vert(v)] for e in v.link_edges), Vector())) / (1 + len(v.link_edges)) for v, d in push.items()} # evened out, or the inside folds back through sharp noses
+    ends = (min(v.co.y for v in vs), max(v.co.y for v in vs)) if vs else (0, 0); long = ends[1] - ends[0] > 3.0
+    for v in vs: v.co += push[v] * (min(1.0, max(0.12, min(v.co.y - ends[0], ends[1] - v.co.y) / 0.6)) if long else 1.0) # thinner towards the tips of a car
     bmesh.ops.reverse_faces(bm, faces=fs)
     for f in fs: f.material_index = 1
     if not thick:
@@ -105,17 +108,23 @@ def shell(skin, thick, outer, inner, cuts, part="hull", drop=None, flip=False):
     me = bpy.data.meshes.new("shell"); bm.to_mesh(me); bm.free(); me.materials.append(mats[outer]); me.materials.append(mats[inner]); o = bpy.data.objects.new("shell", me); bpy.context.scene.collection.objects.link(o)
     def seen(me, n): # how much of the bodywork faces that way
         k = [i for i, m in enumerate(me.materials) if m and m.name == outer]; return sum(p.area * max(0, p.normal.dot(n)) for p in me.polygons if p.material_index in k)
+    def area(me): k = {i for i, m in enumerate(me.materials) if m and m.name == outer}; return sum(p.area for p in me.polygons if p.material_index in k)
+    def volume(me): t = bmesh.new(); t.from_mesh(me); v = t.calc_volume(signed=True); t.free(); return v
     for c in cuts:
-        cap = c.get("cap"); n = Vector(c["n"]) if cap else None; was = seen(o.data, n) if cap else 0; best = None
-        for solver, own in (('EXACT', False), ('EXACT', True), ('FAST', False)):
+        full = volume(o.data); whole = area(o.data); cap = c.get("cap"); n = Vector(c["n"]) if cap else None; was = seen(o.data, n) if cap else 0; best = None
+        tries = [(k, sv, ow) for k in ((0, 0, 0), (.0007, .0009, .0006), (-.0008, -.0006, .0009), (.0004, -.0013, -.0011)) for sv, ow in (('EXACT', False), ('EXACT', True), ('FAST', False))]; home = c.location.copy()
+        for nudge, solver, own in tries: # a cut that fails goes through once the cutter is moved by less than a millimetre
+            c.location = home + Vector(nudge)
             md = o.modifiers.new("b", 'BOOLEAN'); md.operation = 'DIFFERENCE'; md.solver = solver; md.object = c; md.material_mode = 'TRANSFER' if solver == 'EXACT' else 'INDEX'
             if own: md.use_self = True
             bpy.context.view_layer.update(); new = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.remove(md)
             if solver == 'FAST' and mats[c.data.materials[0].name].name not in [m.name for m in new.materials if m]: new.materials.append(c.data.materials[0])
-            off = abs(was - seen(new, n) - cap) / cap if cap else 0
+            off = abs(was - seen(new, n) - cap) / cap if cap else 0; v = volume(new)
+            if v < 0 or v > full + 1e-5: off += 5.0 # the solver now and then adds the cutter instead of taking it away
+            if area(new) < whole * 0.70 and thick: off += 5.0 # the cut swallowed the bodywork
             if best is None or off < best[0]: best = (off, new, solver)
-            if off < 0.35: break
-        if best[0] >= 0.35: print("WARN cut", outer, "off by %.2f of %.3f" % (best[0], cap), best[2])
+            if off < 0.10: break
+        if best[0] >= 0.20: print("WARN cut", outer, "off by %.2f of %.3f" % (best[0], cap), best[2])
         o.data = best[1]
     me2 = o.data; bpy.data.objects.remove(o)
     for c in cuts: bpy.data.objects.remove(c)
@@ -147,7 +156,8 @@ def line(view, pts, w=0.006, m="under", mirror=True, off=0.0012, closed=False, p
     for i, p in enumerate(path):
         t = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]); t = t.normalized() if t.length else Vector((1, 0)); s = Vector((-t.y, t.x)) * w / 2
         rows.append([bm.verts.new(q[0] + q[1] * off) for q in (view.hit(*(p + s)), view.hit(*(p - s)))])
-    for A, B in zip(rows, rows[1:]): bm.faces.new((A[0], A[1], B[1], B[0]))
+    for A, B in zip(rows, rows[1:]):
+        if (A[0].co - B[0].co).length < 0.05 and max((A[0].co - A[1].co).length, (B[0].co - B[1].co).length) < w * 2.5: bm.faces.new((A[0], A[1], B[1], B[0])) # not where the line jumps over an edge
     bm.normal_update(); q = sum((f.normal.dot(view.n) for f in bm.faces), 0.0)
     if q < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
     for s in ((1, -1) if mirror else (1,)):

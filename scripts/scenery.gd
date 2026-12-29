@@ -49,13 +49,13 @@ func _ready() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 0.95; env.tonemap_white = 8.0
+	env.tonemap_exposure = 1.08; env.tonemap_white = 8.0
 	env.fog_enabled = true
-	env.fog_sky_affect = 0.0; env.fog_sun_scatter = 0.15; env.fog_aerial_perspective = 0.4
-	env.ssao_radius = 1.2; env.ssao_intensity = 2.4; env.ssil_intensity = 0.8; env.ssr_max_steps = 64; env.ssr_fade_in = 0.1
-	env.glow_intensity = 0.5; env.glow_bloom = 0.03; env.glow_hdr_threshold = 2.2; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.fog_sky_affect = 0.0; env.fog_sun_scatter = 0.20; env.fog_aerial_perspective = 0.55
+	env.ssao_radius = 1.2; env.ssao_intensity = 2.7; env.ssil_intensity = 0.8; env.ssr_max_steps = 64; env.ssr_fade_in = 0.1
+	env.glow_intensity = 0.55; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.6; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.volumetric_fog_density = 0.0025; env.volumetric_fog_albedo = Color(0.9, 0.92, 0.95); env.volumetric_fog_anisotropy = 0.6; env.volumetric_fog_length = 90.0; env.volumetric_fog_ambient_inject = 0.3; env.volumetric_fog_sky_affect = 0.0
-	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.05
+	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 0.96
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -63,7 +63,7 @@ func _ready() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 160.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.shadow_bias = 0.03; sun.shadow_normal_bias = 2.0; sun.light_angular_distance = 0.5
+	sun.shadow_bias = 0.03; sun.shadow_normal_bias = 2.0; sun.light_angular_distance = 0.0; sun.shadow_blur = 1.3 # a sun with a size let speckled light through every roof
 	sun.directional_shadow_split_1 = 0.06; sun.directional_shadow_split_2 = 0.18; sun.directional_shadow_split_3 = 0.45; sun.directional_shadow_blend_splits = true
 	add_child(sun)
 	moon = DirectionalLight3D.new()
@@ -103,19 +103,19 @@ func _ready() -> void:
 func set_sky(hour: float, weather: int, dt: float, indoors: bool) -> void:
 	# clouds and rain move all the time; light and colours change slowly, so ten times a second is enough
 	sky_t += dt; drift += Vector2(9.0, 4.0) * minf(dt, 0.1) * (1.0 + wet)
-	sky.set_shader_parameter("wind", drift); sky.set_shader_parameter("eye", Vector2(focus.x, focus.z)); sky.set_shader_parameter("tick", float(Engine.get_frames_drawn() % 64) if Look.quality > 0 else 0.0)
+	sky.set_shader_parameter("wind", drift); sky.set_shader_parameter("eye", Vector2(focus.x, focus.z)); sky.set_shader_parameter("tick", float(Engine.get_frames_drawn() % 64) if Look.quality in [1, 2] else 0.0)
 	rain.global_position = focus + Vector3(0, 13, 0); grass.focus = focus
 	if sky_t < 0.1 and flash <= 0.0 and indoors == was_in: return
 	dt = sky_t; sky_t = 0.0; was_in = indoors
 	var a := (hour - 6.0) / 12.0 * PI
 	var el := sin(a)
-	sun.rotation = Vector3(-asin(clampf(el, -1, 1) * 0.92), -PI / 2 + (hour - 12.0) * 0.12, 0)
+	sun.rotation = Vector3(-asin(clampf(el, -1, 1) * 0.60), -PI / 2 + (hour - 12.0) * 0.12, 0)
 	var day := smoothstep(-0.12, 0.25, el)
-	var dusk := clampf(1.0 - absf(el) * 3.5, 0, 1)
+	var dusk := clampf(1.0 - absf(el) * 2.1, 0, 1)
 	wet = move_toward(wet, 1.0 if weather in [2, 3] else (0.6 if weather == 1 else (0.75 if weather == 4 else 0.0)), dt * 0.1)
-	sun.light_energy = 3.4 * smoothstep(-0.02, 0.22, el) * (1.0 - smoothstep(0.45, 1.0, wet) * 0.93)
-	sun.light_color = Color(1.0, 0.93, 0.83).lerp(Color(1.0, 0.64, 0.38), dusk)
-	sun.visible = el > -0.03
+	sun.light_energy = 3.8 * smoothstep(-0.02, 0.22, el) * (1.0 - smoothstep(0.45, 1.0, wet) * 0.93)
+	sun.light_color = Color(1.0, 0.895, 0.755).lerp(Color(1.0, 0.64, 0.38), dusk)
+	sun.visible = el > -0.03; sun.light_volumetric_fog_energy = lerpf(1.0, 0.35, dusk); env.fog_sun_scatter = lerpf(0.20, 0.08, dusk)
 	moon.light_energy = 0.42 * (1.0 - day) * (1.0 - wet * 0.6)
 	moon.visible = day < 0.9
 	if weather == 3 and randf() < dt * 0.09: flash = 1.0
@@ -128,12 +128,12 @@ func set_sky(hour: float, weather: int, dt: float, indoors: bool) -> void:
 	var lit := (Vector3(1.0, 0.86, 0.68).lerp(Vector3(1.0, 0.42, 0.16), dusk) * smoothstep(-0.06, 0.18, el) if by_sun else Vector3(0.012, 0.015, 0.022) * (1.0 - day)) * (1.0 - smoothstep(0.5, 1.0, wet) * 0.8)
 	var cover: float = lerpf(cloudy, [0.31, 0.56, 0.80, 0.92, 0.85][weather], 1.0 if dt > 5.0 or cloudy < 0 else 1.0 - exp(-dt * 0.08)); cloudy = cover
 	var L := Vector3.ONE * flash * 0.8
-	for p in [["sun_dir", to], ["sun_col", lit], ["zenith", up + L * 0.3], ["horizon", hor + L * 0.4], ["shade", (hor * 0.72 + up * 0.35) * (1.0 - wet * 0.35) + L], ["lift", (hor * 0.6 + up * 0.7) * (1.0 - wet * 0.3) + L], ["cover", cover], ["gap", clampf(1.0 - wet * 1.2, 0.0, 1.0)], ["high", 0.42 * (1.0 - wet)], ["stars", (1.0 - smoothstep(0.0, 0.5, day)) * (1.0 - wet)], ["disc", 60.0 if by_sun else 40.0], ["grain", 1.0 if Look.quality > 0 else 0.22]]: sky.set_shader_parameter(p[0], p[1])
+	for p in [["sun_dir", to], ["sun_col", lit], ["zenith", up + L * 0.3], ["horizon", hor + L * 0.4], ["shade", (hor * 0.72 + up * 0.35) * (1.0 - wet * 0.35) + L], ["lift", (hor * 0.6 + up * 0.7) * (1.0 - wet * 0.3) + L], ["cover", cover], ["gap", clampf(1.0 - wet * 1.2, 0.0, 1.0)], ["high", 0.42 * (1.0 - wet)], ["stars", (1.0 - smoothstep(0.0, 0.5, day)) * (1.0 - wet)], ["disc", 60.0 if by_sun else 40.0], ["grain", 1.0 if Look.quality in [1, 2] else (0.75 if Look.quality == 3 else 0.22)]]: sky.set_shader_parameter(p[0], p[1])
 	env.ambient_light_color = Color(0.30, 0.38, 0.58); env.ambient_light_sky_contribution = lerpf(0.6, 1.0, day)
-	env.ambient_light_energy = (lerpf(0.34, 1.0, day) if day < 0.9 else 1.0) * (1.0 + wet * 0.35 * day) * (0.6 if indoors else 1.0) + flash
+	env.ambient_light_energy = (lerpf(0.34, 0.86, day) if day < 0.9 else 0.86 + dusk * 0.35) * (1.0 + wet * 0.35 * day) * (0.6 if indoors else 1.0) + flash
 	env.fog_light_color = Color(hor.x, hor.y, hor.z) if dull > 0 else Color.BLACK
-	env.fog_density = 0.00016 + (0.0007 if weather == 2 else (0.0013 if weather == 3 else (0.011 if weather == 4 else 0.0))) * wet
-	env.volumetric_fog_density = 0.0015 + 0.004 * wet; env.volumetric_fog_ambient_inject = 0.3 * day
+	env.fog_density = lerpf(0.00016, 0.00050, day * (1.0 - smoothstep(40.0, 700.0, focus.y))) + (0.0007 if weather == 2 else (0.0013 if weather == 3 else (0.011 if weather == 4 else 0.0))) * wet
+	env.volumetric_fog_density = 0.0042 + 0.004 * wet; env.volumetric_fog_ambient_inject = 0.3 * day
 	Look.set_wet(1.0 if weather in [2, 3] and wet > 0.9 else wet * 0.6 if weather != 0 else wet); (water.material_override as ShaderMaterial).set_shader_parameter("rough_sea", 0.25 + wet * 0.7)
 	rain.emitting = weather in [2, 3] and not indoors
 	rain.visible = not indoors
@@ -296,6 +296,18 @@ func _ribbon(root: Node3D, r: Dictionary, a: int, b: int) -> Array:
 		var q: Array = L[i + 1]
 		var u := Vector3(0, up, 0)
 		k.quad(p[0].lerp(q[0], t0) + p[1].lerp(q[1], t0) * s0 + u, p[0].lerp(q[0], t1) + p[1].lerp(q[1], t1) * s0 + u, p[0].lerp(q[0], t1) + p[1].lerp(q[1], t1) * s1 + u, p[0].lerp(q[0], t0) + p[1].lerp(q[1], t0) * s1 + u, c, sol)
+		if absf(s0) <= hw + 0.01: for z in [[4, s0], [3, s0], [2, s1], [1, s1]]: k.C[-z[0]].a = 0.30 + 0.28 * z[1] / hw # so the shader knows the edges from the middle
+	var verge := func(i: int): # muddy gravel that runs out into the grass
+		var p: Array = L[i]; var q: Array = L[i + 1]
+		for s in [1.0, -1.0]:
+			var v := []
+			for e in [[p, hw - 0.05], [q, hw - 0.05], [q, hw + 1.7], [p, hw + 1.7]]:
+				var w: Vector3 = e[0][0] + e[0][1] * s * e[1]
+				if e[1] > hw: w.y = clampf(W.height(Vector2(w.x + o.x, w.z + o.z)) + 0.05, w.y - 0.6, w.y + 0.3)
+				else: w.y -= 0.012
+				v.append(w)
+			var al := [0.62, 0.62, 0.90, 0.90]; if s < 0: v.reverse(); al.reverse()
+			k.quad(v[0], v[1], v[2], v[3], Color("5f4c39")); for z in 4: k.C[z - 4].a = al[z]
 	for i in L.size() - 1:
 		var pa: Vector2 = r.pts[a + i]; var pb: Vector2 = r.pts[a + i + 1]
 		var by: Array = mine.filter(func(j): return Geometry2D.get_closest_point_to_segment(j.p, pa, pb).distance_to(j.p) < 24.0)
@@ -315,14 +327,16 @@ func _ribbon(root: Node3D, r: Dictionary, a: int, b: int) -> Array:
 				for e in [hw - 0.3, -hw + 0.45]:
 					var on_side: bool = lead and J.tee and (e > 0) != ((J.p - W.roads[J.side].pts[0]).length() < 8.0) == ((J.ds.dot((pb - pa).orthogonal())) > 0)
 					if clear or lead and on_side: strip.call(i, e, e - 0.15, t0, t1, 0.015, Color("d8d8d0"))
-				if (clear or lead) and q % 5 < 2: strip.call(i, 0.09, -0.09, t0, t1, 0.015, Color("d9b23c"))
+				if (clear or lead) and q % 5 < 2: strip.call(i, 0.09, -0.09, t0, t1, 0.015, Color("d8d8d0"))
 				if not lead and (absf((pa.lerp(pb, t0) - J.p).cross(od)) - oh - 3.2) * (absf((pa.lerp(pb, t1) - J.p).cross(od)) - oh - 3.2) <= 0: # give way
 					var from_it: bool = (m - J.p).dot(pb - pa) < 0
 					for z in 5: # on the side a driver comes from
 						var s0 := (hw - 0.6) * z / 5.0 + 0.25
 						if not from_it: strip.call(i, s0 + 0.7, s0, t0, t0 + (t1 - t0) * 0.45, 0.016, Color("e4e4dc"))
 						else: strip.call(i, -s0, -s0 - 0.7, t0, t0 + (t1 - t0) * 0.45, 0.016, Color("e4e4dc"))
-		else: strip.call(i, hw, -hw, 0.0, 1.0, 0.0, col, true)
+		else:
+			strip.call(i, hw, -hw, 0.0, 1.0, 0.0, col, true)
+			if r.kind < 2: verge.call(i)
 		for e in [hw, -hw]:
 			var ea: Vector3 = L[i][0] + L[i][1] * e; var eb: Vector3 = L[i + 1][0] + L[i + 1][1] * e
 			var dn := Vector3(0, -0.45, 0)
@@ -332,7 +346,7 @@ func _ribbon(root: Node3D, r: Dictionary, a: int, b: int) -> Array:
 			for s in [-1.1, 0.7]: if by.is_empty(): strip.call(i, s + 0.45, s, 0.0, 1.0, 0.015, Color("65503a"))
 		elif by.is_empty():
 			for e in [hw - 0.3, -hw + 0.45]: strip.call(i, e, e - 0.15, 0.0, 1.0, 0.015, Color("d8d8d0"))
-			for j in 2: strip.call(i, 0.09, -0.09, j / 2.0, j / 2.0 + 0.24, 0.015, Color("d9b23c"))
+			for j in 2: strip.call(i, 0.09, -0.09, j / 2.0, j / 2.0 + 0.24, 0.015, Color("d8d8d0"))
 	for j in r.joins: # rounded corners, drawn with the main road
 		if not roads_same(j.main, r) or W.roads[j.side].kind == 2: continue
 		var bi := a; for i in range(a, b): if Geometry2D.get_closest_point_to_segment(j.p, r.pts[i], r.pts[i + 1]).distance_to(j.p) < 0.5: bi = -1 - i; break
@@ -579,6 +593,13 @@ func _lanes(s: Dictionary, k: Kit) -> void:
 				if W.street_gap(s, mid, li) < hw + 0.8: continue
 				for e in [hw - 0.24, -hw + 0.36]: strip.call(i, e, e - 0.12, q / 3.0, (q + 1) / 3.0, 0.112, Color("d8d8d0"))
 				if q == 1: strip.call(i, 0.07, -0.07, 0.37, 0.63, 0.112, Color("cfcfc6"))
+				if W.street_gap(s, mid, li) < hw + 3.6: continue
+				for e in [1.0, -1.0]: # kerb stones, left out at the crossings
+					var ka: float = hw * e; var kb: float = (hw + 0.20) * e; strip.call(i, maxf(ka, kb), minf(ka, kb), q / 3.0, (q + 1) / 3.0, 0.175, Color("8d8b84"))
+					for side in [ka, kb]:
+						var t0 := q / 3.0; var t1 := (q + 1) / 3.0; var p0: Vector2 = P[i].lerp(P[i + 1], t0) + nn[i].lerp(nn[i + 1], t0) * side; var p1: Vector2 = P[i].lerp(P[i + 1], t1) + nn[i].lerp(nn[i + 1], t1) * side
+						if (side == ka) == (e > 0): k.quad(_v3(p0, 0.175), _v3(p1, 0.175), _v3(p1, 0.04), _v3(p0, 0.04), Color("7c7a74"))
+						else: k.quad(_v3(p1, 0.175), _v3(p0, 0.175), _v3(p0, 0.04), _v3(p1, 0.04), Color("7c7a74"))
 		for e in [0, P.size() - 1]: # rounded ends for dead ends and joins
 			k.cyl(_v3(P[e], 0.05), hw, 0.099, Color("454746"), Vector3.UP, 14, -1.0, true)
 		var was := true
@@ -640,7 +661,7 @@ func _greenery(s: Dictionary, root: Node3D, ops: Array) -> void:
 	for i in range(0, posts.size(), 24): ops.append(Terrain.posts.bind(root, posts.slice(i, i + 24)))
 
 ## Trees near by are whole models; far off they are flat pictures. near: this ground may be walked on.
-const NEAR := [55.0, 85.0, 125.0]
+const NEAR := [55.0, 85.0, 125.0, 190.0]
 static func _plant(root: Node3D, t: int, buf: PackedFloat32Array, near: bool) -> void:
 	if not near: _many(root, Terrain.cards.get(t, Terrain.tree_meshes[t]), buf, false); return
 	var by := {}

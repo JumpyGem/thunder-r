@@ -60,6 +60,9 @@ var tv_w := 0.0            # and how fast it is turning
 var tv_age := 9.0          # seconds since the last snapshot
 var hurt_t := 0.0
 var lit_up := false
+var muck := -1.0             # how much of the countryside is stuck to it
+var muck_shown := -1.0
+var muck_t := 0.0
 var hurt_l := -1             # 0 fine, 1 smoking, 2 burning, 3 wreck
 var smoke: CPUParticles3D
 var fire: CPUParticles3D
@@ -108,7 +111,7 @@ static func is_ready(m: String, f := 0) -> bool:
 	return y
 static func tidy(all := false) -> void:
 	while not jobs.is_empty() and (all or WorkerThreadPool.is_task_completed(jobs[0])): WorkerThreadPool.wait_for_task_completion(jobs.pop_front())
-	if all: coming.clear()
+	if all: coming.clear(); Realcar.finish(); Realair.finish()
 	for k in coming.keys():
 		var e: Array = coming[k]
 		if meshes.has(k): coming.erase(k)
@@ -136,6 +139,7 @@ func setup(v: Dictionary) -> void:
 		else: add_child(mi)
 		if nm.begins_with("k") or nm in ["sw", "tracks"]: mi.visibility_range_end = 260 if nm != "tracks" else 900
 		if nm == "flame": mi.visible = false; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if nm == "glass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # clear glass throws no shadow worth drawing
 		if nm == "sw": mi.basis = Basis(Vector3.RIGHT, -0.4)
 		parts[nm] = mi
 	if spec.has("mil"):
@@ -244,6 +248,9 @@ static func _build(model: String, f: int, coat := "Standard") -> Dictionary:
 	if Milsmith.S.has(model):
 		out = Milsmith.build(model, col, c2, coat != "Standard")
 		if Realair.has(model): Realair.build(model, out, col, c2, coat != "Standard")
+		if Realcar.has(model): # new bodywork, wheels and cab; blue lights that flash stay as they were
+			for q in out.keys(): if not String(q).begins_with("bar_"): out.erase(q)
+			out.merge(Realcar.build(model, col, c2), true)
 		return out
 	if Realcar.has(model): out = Realcar.build(model, col)
 	elif Carsmith.S.has(model): out = Carsmith.build(model, col)
@@ -595,6 +602,30 @@ func next_flap() -> String:
 
 func _yaw() -> float: return atan2(basis.z.x, basis.z.z)
 
+## Driving over earth throws up mud, more of it in the wet; rain on the road and a visit to a workshop wash it off. Everyone works it out for themselves from how the car moves.
+func _muck(dt: float) -> void:
+	muck_t += dt
+	if muck_t < 0.5 or kind not in ["car", "bike", "tank"]: return
+	var t := muck_t; muck_t = 0.0; var sp := absf(speed) if driven else moving
+	if muck < 0.0: muck = 0.10 + 0.30 * float(absi(hash(vid + "muck")) % 100) / 100.0 + (0.18 if spec.has("mil") else 0.0) # no two have had the same week
+	if sp > 1.5:
+		var smp := W.sample(Vector2(global_position.x, global_position.z)); var wet_: bool = G.s.weather in [2, 3]
+		if smp.y > 0.5 and smp.w < 0: muck += minf(sp, 22.0) * t * (0.0011 if wet_ else 0.0005)
+		elif wet_: muck -= t * 0.004
+	elif G.s.weather in [2, 3]: muck -= t * 0.001
+	elif muck > 0.02 and Engine.get_process_frames() % 4 == 0 and not W.nearest_point(["service"], global_position, 14).is_empty(): muck -= t * 0.4
+	muck = clampf(muck, 0.0, 1.0)
+	if absf(muck - muck_shown) < 0.02: return
+	muck_shown = muck
+	for k in parts: if parts[k] is GeometryInstance3D: parts[k].set_instance_shader_parameter("muck", muck * (0.35 if k in ["turret", "barrel"] else 1.0))
+
+## Bodywork folds and glass cracks as the shared condition drops.
+var dented := 0.0
+func _dents(h: float) -> void:
+	if not Realcar.has(model) or absf(h - dented) < 0.02: return
+	dented = h
+	for k in ["hull", "glass"]: if parts.get(k) is GeometryInstance3D: parts[k].set_instance_shader_parameter("hurt", smoothstep(0.08, 1.0, h))
+
 ## Smoke, fire and soot, worked out from the shared condition so every player sees the same.
 func _injuries(dt: float) -> void:
 	hurt_t -= dt
@@ -603,35 +634,33 @@ func _injuries(dt: float) -> void:
 	var v: Dictionary = G.s.vehicles.get(vid, {}) if G.s.has("vehicles") else {}
 	if v.is_empty(): return
 	var part: float = v.hp / float(spec.hp)
+	_dents(clampf(1.0 - part, 0.0, 1.0))
 	var l := 3 if v.hp <= 0 else (2 if v.has("fail") or part < 0.15 else (1 if part < 0.4 else 0))
 	if l == hurt_l: return
 	if hurt_l < 0 and l == 0: hurt_l = 0; return
 	hurt_l = l
 	if smoke == null:
-		smoke = _puffs(110, 4.5, Color(0.07, 0.07, 0.07, 0.8), Color(0.3, 0.3, 0.3, 0.0), 0.8); fire = _puffs(44, 0.8, Color("ffd060"), Color(0.9, 0.2, 0.03, 0.0), 0.5)
+		smoke = _puffs(60, 5.0, Color(0.05, 0.047, 0.045, 0.75), Color(0.22, 0.21, 0.20, 0.0), 1.0); fire = _puffs(34, 0.9, Color(0.05, 0.04, 0.035, 0.9), Color(0.05, 0.045, 0.04, 0.0), 0.55, 1.0)
 		glow = OmniLight3D.new(); glow.light_color = Color("ff9a40"); glow.omni_range = 14; glow.light_energy = 3.0; glow.position.y = 2.0; add_child(glow)
 	smoke.emitting = l > 0; fire.emitting = l > 1; glow.visible = l > 1
-	smoke.amount = 34 if l == 1 else 110
+	smoke.amount = 22 if l == 1 else 60
 	if soot == null:
 		soot = StandardMaterial3D.new(); soot.albedo_color = Color(0.03, 0.028, 0.026, 0.88); soot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; soot.roughness = 1.0
 	for c in get_children(): if c is MeshInstance3D: c.material_overlay = soot if l == 3 else null
 	if l == 3: engine.stop(); if box: box.hush()
 	if l == 3: speed = 0.0; spin = 0.0
 
-func _puffs(n: int, life: float, a: Color, b: Color, sz: float) -> CPUParticles3D:
-	var c := CPUParticles3D.new()
-	c.amount = n; c.lifetime = life; c.local_coords = false; c.emitting = false
-	c.position = Vector3(0, spec.size.y * 0.45, spec.size.z * 0.12)
-	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; c.emission_sphere_radius = 0.55
-	c.direction = Vector3.UP; c.spread = 25; c.initial_velocity_min = 1.0; c.initial_velocity_max = 2.6; c.gravity = Vector3(0.4, 1.6, 0.2)
-	c.scale_amount_min = 0.5; c.scale_amount_max = 1.5
-	var cv := Curve.new(); cv.add_point(Vector2(0, 0.45)); cv.add_point(Vector2(1, 1.0)); c.scale_amount_curve = cv
-	var m := BoxMesh.new(); m.size = Vector3.ONE * sz
-	var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.material = mt; c.mesh = m
-	var g := Gradient.new(); g.set_color(0, a); g.set_color(1, b); c.color_ramp = g
-	add_child(c)
-	return c
+## Soft smoke, steam or fire coming off the vehicle.
+func _puffs(n: int, life: float, a: Color, b: Color, sz: float, heat := 0.0) -> CPUParticles3D:
+	var mid := a.lerp(b, 0.5); mid.a = a.a * 0.6
+	var c := Blast.cloud({"n": n, "life": life, "size": sz, "heat": heat, "v": [1.0, 2.6], "spread": 25.0, "g": Vector3(0.4, 1.6, 0.2), "r": 0.55, "cols": [[0.0, Color(a, 0.0)], [0.12, a], [0.55, mid], [1.0, b]]})
+	c.position = Vector3(0, spec.size.y * 0.45, spec.size.z * 0.12); add_child(c); return c
+
+## It has just hit something: sparks and glass at the end that was leading.
+func crunch(h: float) -> void:
+	if not is_inside_tree() or get_parent() == null: return
+	var ahead := -1.0 if speed >= -0.5 else 1.0
+	Blast.crunch(get_parent(), to_global(Vector3(0, spec.size.y * 0.3, ahead * spec.size.z * 0.48)), global_basis.z * -ahead, h)
 
 ## How well the rear tyres bite. Says how much of the engine's push gets to the road.
 func _traction(inp: Dictionary, th: float, burn: bool, dt: float) -> float:
@@ -742,6 +771,7 @@ func _tyres(dt: float) -> void:
 func _process(dt: float) -> void:
 	if not G.s.has("hour"): return # the host has just left
 	_injuries(dt)
+	_muck(dt)
 	_tyres(dt)
 	if not driven:
 		var land := kind in ["car", "bike", "tank"]
@@ -793,7 +823,7 @@ func _process(dt: float) -> void:
 	if parts.has("barrel"): parts.barrel.rotation.x = lerp_angle(parts.barrel.rotation.x, gun_up, dt * 4)
 	if parts.has("k0") and moving + absf(speed) > 0.1:
 		var tw := absf(speed) * signf(speed) if driven else moving
-		for i in 18: parts["k%d" % i].rotation.x -= tw * dt / 0.3
+		for i in 18: if parts.has("k%d" % i): parts["k%d" % i].rotation.x -= tw * dt / 0.3
 	if parts.has("m0"): # missiles leave the wings as they are used
 		var am: int = G.s.vehicles.get(vid, {}).get("ammo", {}).get("Missiles", 6) if G.s.has("vehicles") else 6
 		if am != left_m: left_m = am; for i in 10: if parts.has("m%d" % i): parts["m%d" % i].visible = i < am

@@ -21,6 +21,13 @@ const S := {
 	"Zenith": {"file": "zenith", "eye": Vector3(0.36, 0.99, 0.06), "dust": 0.03, "flake": 0.8, "trim": Color("1a1c1f"), "paint2": Color("15181b"), "caliper": Color("2fc4d8")},
 	"Brawler 70": {"file": "brawler_70", "eye": Vector3(0.36, 1.19, 0.44), "dust": 0.12, "flake": 0.3, "trim": Color("1e1c1a"), "paint2": Color("17181a")},
 	"Volta": {"file": "volta", "eye": Vector3(0.36, 1.26, 0.10), "back": 0.82, "dust": 0.06, "flake": 0.7, "trim": Color("d9d6cf"), "paint2": Color("101214"), "caliper": Color("2f9ec4")},
+	"Parcel van": {"file": "parcel_van", "truck": -0.5, "eye": Vector3(0.5, 1.83, -1.08), "dust": 0.22, "wear": 0.15, "trim": Color("3b4248"), "paint2": Color("f0a429"), "caliper": Color("d9412a")},
+	"Ice cream van": {"file": "ice_cream_van", "truck": -0.5, "eye": Vector3(0.5, 1.83, -1.08), "dust": 0.12, "trim": Color("7c8f96"), "paint2": Color("ec8fb0"), "caliper": Color("c93a5e")},
+	"Ambulance": {"file": "ambulance", "truck": -0.5, "eye": Vector3(0.5, 1.83, -1.08), "dust": 0.16, "trim": Color("2f4a5a"), "paint2": Color("e6d21e"), "caliper": Color("1f7a44")},
+	"Hauler lorry": {"file": "hauler_lorry", "truck": -0.62, "eye": Vector3(0.62, 2.37, -2.63), "dust": 0.25, "wear": 0.15, "trim": Color("39424d"), "paint2": Color("f0a92c"), "caliper": Color("b5402c")},
+	"Supply truck": {"file": "supply_truck", "truck": -0.66, "eye": Vector3(0.66, 2.33, -2.38), "mud": 0.40, "dust": 0.32, "wear": 0.45, "camo": 0.9, "trim": Color("4b4f42"), "caliper": Color("a52a1c")},
+	"City bus": {"file": "city_bus", "truck": -0.78, "eye": Vector3(0.78, 1.89, -3.63), "dust": 0.20, "trim": Color("274a86"), "paint2": Color("e8c21e"), "caliper": Color("c43325"), "dark": 0.30},
+	"Fire engine": {"file": "fire_engine", "truck": -0.62, "eye": Vector3(0.62, 2.25, -3.03), "dust": 0.10, "trim": Color("a4abb0"), "paint2": Color("dde01c"), "caliper": Color("b3221a")},
 	"Cielo Spyder": {"file": "cielo_spyder", "eye": Vector3(0.36, 1.07, 0.32), "dust": 0.06, "flake": 0.5, "trim": Color("8a5a38"), "paint2": Color("15181b")},
 }
 static var mats := {}
@@ -28,11 +35,16 @@ static var scenes := {}
 
 static func has(m: String) -> bool: return S.has(m)
 
-static func paint(m: String, col: Color) -> ShaderMaterial:
-	var k := "%s|%s" % [m, col.to_html()]
+static func paint(m: String, col: Color, c2 := Color.BLACK) -> ShaderMaterial:
+	var k := "%s|%s|%s" % [m, col.to_html(), c2.to_html()]
 	if mats.has(k): return mats[k]
 	var s: Dictionary = S[m]; var r := ShaderMaterial.new(); r.shader = load("res://shaders/car.gdshader")
-	r.set_shader_parameter("noise", load("res://assets/world/tex/noise.webp")); r.set_shader_parameter("paint", Color(col.srgb_to_linear() * s.get("tone", 1.0), 1.0).linear_to_srgb())
+	r.set_shader_parameter("noise", load("res://assets/world/tex/noise.webp")); var l := col.srgb_to_linear() * float(s.get("tone", 1.0)); l *= minf(1.0, 0.52 / maxf(maxf(l.r, l.g), maxf(l.b, 0.01))) # real white paint is not as bright as pure white, which glares in the sun
+	r.set_shader_parameter("paint", Color(l, 1.0).linear_to_srgb())
+	r.set_shader_parameter("brow", s.eye.y - 0.14)
+	if s.has("camo"): r.set_shader_parameter("camo", s.camo); r.set_shader_parameter("paint2", c2)
+	if s.has("truck"): r.set_shader_parameter("wheelx", s.truck)
+	if s.has("truck"): r.set_shader_parameter("tall", 1.6)
 	for q in ["mud", "dust", "wear", "flake", "paint2", "trim", "caliper"]: if s.has(q): r.set_shader_parameter(q, s[q])
 	mats[k] = r; return r
 
@@ -47,19 +59,24 @@ static func path(m: String) -> String: return "res://assets/cars/%s.glb" % S[m].
 ## Starts loading a car in the background. Only the engine's own loader may do this: two threads calling load() on these files can lock the game up.
 static func prepare(m: String) -> void:
 	if not scenes.has(S[m].file) and ResourceLoader.load_threaded_get_status(path(m)) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(path(m))
+## Loads still running when the game closes would crash it, so they are seen through first.
+static func finish() -> void:
+	for m in S:
+		for p in [path(m)]: if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: ResourceLoader.load_threaded_get(p)
 static func is_loaded(m: String) -> bool: return scenes.has(S[m].file) or ResourceLoader.load_threaded_get_status(path(m)) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
 
 ## Main thread only.
-static func build(m: String, col: Color) -> Dictionary:
+static func build(m: String, col: Color, c2 := Color.BLACK) -> Dictionary:
 	var f: String = S[m].file
 	if not scenes.has(f): scenes[f] = ResourceLoader.load_threaded_get(path(m)) if ResourceLoader.load_threaded_get_status(path(m)) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED] else load(path(m))
 	var root: Node = scenes[f].instantiate(); var out := {}
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var me: ArrayMesh = n.mesh.duplicate() # the paint belongs to the mesh, and each colour has its own
-		for i in me.get_surface_count(): me.surface_set_material(i, glass(m) if n.name == "glass" else paint(m, col))
+		for i in me.get_surface_count(): me.surface_set_material(i, glass(m) if n.name == "glass" else paint(m, col, c2))
 		out[String(n.name)] = [me, n.position]
 	root.free(); return out
 
 static func eye(m: String, seat: int) -> Vector3:
 	var s: Dictionary = S[m]; var e: Vector3 = s.eye
+	if s.has("truck"): var p: Array = Milsmith.S[m].seats; return p[mini(seat, p.size() - 1)] + Vector3(0, 1.27, -0.08) # every seat has its own place in these
 	return Vector3(-e.x if seat % 2 == 0 else e.x, e.y, e.z + (s.get("back", 0.0) if seat > 1 else 0.0))

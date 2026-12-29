@@ -511,7 +511,7 @@ func _shoot(b: Dictionary, q: Dictionary, t: Dictionary, o: Dictionary, k: Dicti
 	var a: int = o.get("anim", 1)
 	var hit := false
 	if clear:
-		var p = clampf(0.36 - dist / 260.0, 0.04, 0.34) * (0.6 if a == 2 else 1.0) * (0.8 if a == 5 else 1.0) * lerpf(0.3, 1.0, b.aim / 2.0) * (1.0 - minf(b.sup, 1.0) * 0.5) * A.p
+		var p = clampf(0.36 - dist / 260.0, 0.04, 0.34) * (0.6 if a == 2 else 1.0) * (0.8 if a == 5 else (0.6 if a == 15 else 1.0)) * lerpf(0.3, 1.0, b.aim / 2.0) * (1.0 - minf(b.sup, 1.0) * 0.5) * A.p
 		if A.job == 1 and dist > 28.0: p *= 0.45
 		hit = rng.randf() < p * shelter(o.pos, b.pos, a == 5)
 	var to: Vector3 = at + Vector3(0, 1.2 if a != 5 else 0.8, 0) + (Vector3.ZERO if hit else Vector3(rng.randf_range(-1.4, 1.4), rng.randf_range(-0.5, 1.1), rng.randf_range(-1.4, 1.4)))
