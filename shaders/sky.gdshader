@@ -61,14 +61,33 @@ vec4 clouds(vec3 d, float jit, int count) {
 	float a = 1.0 - T; if (a < 0.001) return vec4(0.0); far /= max(fw, 0.0001); L /= a;
 	L = mix(L, air(d), 1.0 - exp(-far * 0.000040)); a *= smoothstep(0.012, 0.055, d.y); return vec4(L, a);
 }
+// Blue mountains far beyond the edge of the land.
+float r1(float x, float o, float per) { float i = floor(x); float f = x - i; f = f * f * (3.0 - 2.0 * f); return mix(hash(vec2(mod(i, per), o)), hash(vec2(mod(i + 1.0, per), o)), f); }
+float ridge(float a, float n, float o) { // sharp peaks, broken up finer and finer; it meets itself after a full turn
+	float h = r1(a * n, o, n) * 0.50 + (1.0 - abs(r1(a * n * 3.0, o + 1.0, n * 3.0) * 2.0 - 1.0)) * 0.30 + (1.0 - abs(r1(a * n * 8.0, o + 2.0, n * 8.0) * 2.0 - 1.0)) * 0.13;
+	return h + (1.0 - abs(r1(a * n * 21.0, o + 3.0, n * 21.0) * 2.0 - 1.0)) * 0.05 + r1(a * n * 60.0, o + 4.0, n * 60.0) * 0.02; }
+vec3 hills(vec3 c, vec3 d, float eye_h) {
+	d.y += clamp(eye_h, 0.0, 2500.0) / 5200.0; // the higher you fly, the lower they stand
+	if (d.y > 0.20 || d.y < -0.1) return c;
+	float a = atan(d.z, d.x) / 6.2831853 + 0.5;
+	for (int i = 0; i < 2; i++) {
+		float n = i == 0 ? 11.0 : 17.0; float o = i == 0 ? 3.0 : 13.0; float s = i == 0 ? 0.215 : 0.115; float b = i == 0 ? -0.034 : -0.018; float h = ridge(a, n, o) * s + b;
+		float in_ = smoothstep(h + 0.0008, h - 0.0008, d.y); if (in_ <= 0.0) continue;
+		float q = a + (h - d.y) * 0.16 * (r1(a * n * 8.0, o + 2.0, n * 8.0) - 0.5); float e = 0.0009; float side = (ridge(q + e, n, o) - ridge(q - e, n, o)) * 9.0 * (sun_dir.z * d.x - sun_dir.x * d.z); // which side of each spur the sun is on
+		float rough = textureLod(noise, vec2(a * 37.0, d.y * 13.0 + o * 0.1), 1.0).r - 0.5; float lit = clamp(0.45 - side * 0.5 + rough * 0.55, 0.0, 1.0);
+		vec3 rock = mix(shade * 0.40, sun_col * 0.34 + shade * 0.35, lit); float snow = i == 0 ? smoothstep(0.086, 0.104, d.y + rough * 0.022) : 0.0; rock = mix(rock, sun_col * 0.75 * lit + shade * 0.60, snow * 0.85);
+		float haze = mix(i == 0 ? 0.40 : 0.32, 1.0, smoothstep(i == 0 ? 0.060 : 0.036, -0.006, d.y)); c = mix(c, mix(rock, horizon, haze), in_);
+	}
+	return c;
+}
 void sky() {
-	if (AT_CUBEMAP_PASS) { vec4 c = clouds(EYEDIR, 0.5, 14); COLOR = mix(air(EYEDIR), c.rgb, c.a); }
+	if (AT_CUBEMAP_PASS) { vec4 c = clouds(EYEDIR, 0.5, 14); COLOR = hills(mix(air(EYEDIR), c.rgb, c.a), EYEDIR, POSITION.y); }
 	else if (AT_HALF_RES_PASS) { if (full) { COLOR = vec3(0.0); ALPHA = 0.0; } else { vec4 c = clouds(EYEDIR, 0.5 + (fract(hash(FRAGCOORD.xy + vec2(0.7)) + tick * 0.618) - 0.5) * grain, steps); COLOR = c.rgb; ALPHA = c.a; } }
 	else {
 		vec3 c = air(EYEDIR); float s = dot(EYEDIR, sun_dir); vec4 cl = direct ? clouds(EYEDIR, hash(FRAGCOORD.xy), 14) : (full ? clouds(EYEDIR, 0.5 + (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * grain, steps) : HALF_RES_COLOR);
 		if (stars > 0.01 && EYEDIR.y > 0.0) { vec2 g = vec2(atan(EYEDIR.z, EYEDIR.x) * 95.0, asin(EYEDIR.y) * 95.0); vec2 id = floor(g); float hs = hash(id); vec2 o = vec2(hash(id + 7.1), hash(id + 3.7)) * 0.7 + 0.15; float d = length((g - id - o) * vec2(cos(asin(EYEDIR.y)), 1.0)); c += vec3(0.8, 0.88, 1.0) * step(0.80, hs) * smoothstep(0.11, 0.0, d) * stars * pow(hash(id + 1.3), 3.0) * 0.9 * smoothstep(0.0, 0.2, EYEDIR.y); }
 		if (EYEDIR.y > 0.02) { vec2 q = EYEDIR.xz / (EYEDIR.y + 0.12); float ci = texture(weather, q * vec2(0.05, 0.16) + 0.2).r * texture(weather, q * vec2(0.21, 0.55)).r; c = mix(c, lift * 1.7 + sun_col * 0.25, smoothstep(0.24, 0.62, ci) * high * smoothstep(0.02, 0.22, EYEDIR.y)); }
 		c += sun_col * smoothstep(0.99990, 0.99997, s) * disc;
-		c = mix(c, cl.rgb, cl.a); c += sun_col * (pow(max(s, 0.0), 420.0) * 1.1 + pow(max(s, 0.0), 40.0) * 0.10) * (1.0 - cl.a * 0.8); COLOR = c;
+		c = mix(c, cl.rgb, cl.a); c += sun_col * (pow(max(s, 0.0), 420.0) * 1.1 + pow(max(s, 0.0), 40.0) * 0.10) * (1.0 - cl.a * 0.8); COLOR = hills(c, EYEDIR, POSITION.y);
 	}
 }

@@ -85,8 +85,8 @@ func _plant() -> void:
 	var g: Array = grown.pop_back() if not grown.is_empty() else []
 	lock.unlock()
 	if g.is_empty(): return
-	for t in [0, 1, 3, 4, 6]:
-		for f in g[1][t]: var r: float = f.basis.x.length() * (0.3 if t != 3 else 0.8); _add(g[0] + Vector2(f.origin.x, f.origin.z), r, r, 0, false, "tree" if t != 3 else "rock")
+	for t in Terrain.HARD:
+		for f in g[1][t]: var r: float = f.basis.x.length() * (0.8 if t in [3, 6] else (0.14 if t == 9 else 0.3)); _add(g[0] + Vector2(f.origin.x, f.origin.z), r, r, 0, false, "tree" if t != 3 else "rock")
 
 func learn(p: Vector2) -> void:
 	for s in W.sites: if not done.has(s.idx) and p.distance_to(s.c) < s.half.length() + 220: _site(s)

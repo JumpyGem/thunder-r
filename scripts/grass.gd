@@ -30,6 +30,10 @@ static func _clump() -> ArrayMesh:
 		V.append(at + Vector3(0, h * 0.96, 0) + lean); N.append(side.cross(Vector3.UP)); U.append(Vector2(0.5, 1))
 		for i in 2: var k := n + i * 2; I.append_array([k, k + 1, k + 3, k, k + 3, k + 2])
 		I.append_array([n + 4, n + 5, n + 6])
+	for e in 2: # a wild flower, which only shows in some of the clumps
+		var n := V.size(); var d := Vector3(cos(e * 1.57), 0, sin(e * 1.57)) * 0.022; var up := Vector3(0, 0.03, 0); var at := Vector3(0.03, 0.33, 0.02)
+		for q in [[-1, -1], [1, -1], [1, 1], [-1, 1]]: V.append(at + d * q[0] + up * q[1] * 0.6); N.append(Vector3.UP); U.append(Vector2(3.0 + q[0], 0.5 + q[1] * 0.5))
+		I.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
 	var g := []; g.resize(Mesh.ARRAY_MAX); g[Mesh.ARRAY_VERTEX] = V; g[Mesh.ARRAY_NORMAL] = N; g[Mesh.ARRAY_TEX_UV] = U; g[Mesh.ARRAY_INDEX] = I
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, g); return m
 
@@ -54,7 +58,7 @@ func _grow(k: Vector2i, thick: float) -> void:
 	var o := Vector2(k) * CELL; var S: Array[Vector4] = []; var C: Array[Color] = []; var dry: Array[float] = []
 	for z in 9:
 		for x in 9:
-			var p := o + Vector2(x, z) * 2.0; var w: PackedFloat32Array = W.weights(p); var s: Vector4 = W.sample(p, w); S.append(s); C.append(W.color(p, s, 0.0, w)); dry.append(clampf(1.0 - w[1] * 1.5 - w[0] * 0.35, 0.03, 1.0))
+			var p := o + Vector2(x, z) * 2.0; var w: PackedFloat32Array = W.weights(p); var s: Vector4 = W.sample(p, w); S.append(s); C.append(W.color(p, s, 0.0, w)); dry.append(clampf(1.0 - w[1] * 1.5 - w[0] * 0.15, 0.03, 1.0) * (1.0 - 0.68 * W.wood(p, w)))
 	var r := RandomNumberGenerator.new(); r.seed = hash(k); var b := PackedFloat32Array(); var n := int(CELL * CELL * thick); b.resize(n * 16); var m := 0
 	for i in n:
 		var u := r.randf() * 8.0; var v := r.randf() * 8.0; var chance := r.randf(); var a := r.randf() * TAU; var sz := r.randf_range(0.75, 1.3); var tone := r.randf_range(0.8, 1.25); var x := mini(int(u), 7); var z := mini(int(v), 7); var j := z * 9 + x; var fu := u - x; var fv := v - z

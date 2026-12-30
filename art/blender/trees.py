@@ -65,12 +65,12 @@ def needles(a, b, n, l, g):
     for i in range(n):
         t = i / n; p = a.lerp(b, t); q = i * 2.4; s = d.orthogonal().normalized(); s = Matrix.Rotation(q, 3, d) @ s; s.z = abs(s.z) * .6 + .1; k = (d * .55 + s).normalized(); e = p + k * l * rnd(.75, 1.1); w = d.cross(k).normalized() * .0026; c0 = rnd(.7, 1.2) * g; c = (.050 * c0, .098 * c0, .038 * c0); m = len(V); V.extend([p - w, p + w, e + w * .3, e - w * .3]); C.extend([c] * 4); F.append((m, m + 1, m + 2, m + 3))
 stem = [Vector((0, -.48, 0)), Vector((.01, .0, .02)), Vector((0, .47, .0))]
-for a, b in zip(stem, stem[1:]): stick(V, F, C, a, b, .011, .006, brown); needles(a, b, 190, .050, 1)
-for i in range(26):
-    t = i / 25; y = -.40 + .82 * t; L = (.40 * (1 - t) ** .8 + .05) * rnd(.85, 1.1) * min(1, .55 + t * 3)
+for a, b in zip(stem, stem[1:]): stick(V, F, C, a, b, .011, .006, brown); needles(a, b, 110, .034, 1)
+for i in range(15):
+    t = i / 14; y = -.40 + .82 * t; L = (.40 * (1 - t) ** .8 + .05) * rnd(.85, 1.1) * min(1, .55 + t * 3)
     for s in (-1, 1):
-        a = Vector((0, y, 0)); b = Vector((s * L * .86, y + L * .50, rnd(-.03, .03))); stick(V, F, C, a, b, .005, .002, brown, 4); needles(a, b, int(420 * L) + 14, .044, rnd(.8, 1.2))
-        for j in range(int(L * 16)): u = rnd(.25, .85); p = a.lerp(b, u); q = p + Vector((s * rnd(.03, .07), rnd(.06, .12), rnd(-.02, .02))) * (1 if L > .15 else .5); needles(p, q, 34, .036, rnd(.85, 1.3))
+        a = Vector((0, y, 0)); b = Vector((s * L * .86, y + L * .50, rnd(-.03, .03))); stick(V, F, C, a, b, .005, .002, brown, 4); needles(a, b, int(300 * L) + 12, .027, rnd(.8, 1.2))
+        for j in range(int(L * 13)): u = rnd(.25, .85); p = a.lerp(b, u); q = p + Vector((s * rnd(.03, .07), rnd(.06, .12), rnd(-.02, .02))) * (1 if L > .15 else .5); needles(p, q, 22, .024, rnd(.85, 1.3))
 o = mesh("needlepic", V, F, C, mats=[col0]); shoot(o, "needle", (0, 0, 3), (0, 0, 0), 1.0, 1024, 1024, {"col": [col0], "nor": [nor0]}); bpy.data.objects.remove(o)
 print("PICTURES", flush=True)
 # ---------------------------------------------------------------- the plants themselves (Blender's Z is up; leaves are flat cards)
@@ -98,29 +98,40 @@ def wander(a, d, l, n, j, up=0.0):
     for i in range(n): d = (d + Vector((rnd(-j, j), rnd(-j, j), rnd(-j, j) + up))).normalized(); P.append(P[-1] + d * l / n)
     return P
 made = {}
-p = Plant(); H = 10.2 # 0 pine
-p.limb([Vector((0, 0, -.3)), Vector((0, 0, .15)), Vector((.03, 0, 2)), Vector((-.02, .03, 5)), Vector((0, 0, 8)), Vector((0, 0, H - .3))], [.34, .25, .20, .14, .07, .015])
-z = 1.3; i = 0
-while z < H - .25:
-    t = (z - 1.3) / (H - 1.3); L = (2.55 * (1 - t) ** .85 + .22) * (.72 if z < 1.9 else 1); m = 7 if t < .75 else 5
-    for k in range(m):
-        a = i * .9 + 2 * pi * k / m + rnd(-.25, .25); l = L * rnd(.78, 1.12); d = Vector((math.cos(a), math.sin(a), -.28 + .75 * t + rnd(-.08, .08))); g = rnd(.75, 1.15); c = (g * rnd(.9, 1.1), g, g * .95); at = Vector((0, 0, z + rnd(-.15, .15)))
-        p.card(at, d, Vector((0, 0, 1)), l * .95, l * 1.05, 1, c, Vector((0, 0, z - 1.2)), .10, True)
-        if t < .9: s = Vector((-math.sin(a), math.cos(a), 0)); p.card(at, d, (Vector((0, 0, 1)) + s * rnd(1.0, 1.6) * (1 if k % 2 else -1)), l * .8, l * .95, 1, tuple(v * .8 for v in c), Vector((0, 0, z - 1.2)), .10, True)
-    z += .30 + .32 * (1 - t); i += 1
-p.card(Vector((0, 0, H - .6)), Vector((0, 0, 1)), Vector((0, 1, 0)), .5, .9, 1, (1, 1, 1), None, 0, True); made["pine"] = p.done("pine", ("bark", "needle"))
-p = Plant() # 1 broad-leaved tree
-tr = [Vector((0, 0, -.3)), Vector((0, 0, .15)), Vector((.06, .02, 1.3)), Vector((.02, .1, 2.6)), Vector((.05, 0, 3.9))]; p.limb(tr, [.52, .36, .27, .23, .17], n=11)
-blobs = [(Vector((.2, -.1, 7.6)), 1.75), (Vector((-.5, .4, 6.2)), 1.8)]
-for k in range(10):
-    a = 2 * pi * k / 5 + rnd(-.3, .3); d = Vector((math.cos(a), math.sin(a), rnd(.25, .6) if k < 5 else rnd(.9, 1.6))); P = wander(tr[3 + (k % 2)], d, rnd(2.5, 3.3), 4, .22, .06); p.limb(P, [.13, .10, .075, .05, .025], n=6); blobs.append((P[-1] + Vector((0, 0, .25)), rnd(.95, 1.5)))
-    for q in (2, 3): e = wander(P[q], d + Vector((rnd(-1, 1), rnd(-1, 1), .5)), 1.0, 2, .3); p.limb(e, [.045, .03, .012], n=5)
-cen = Vector((0, 0, 4.8))
-for c, r in blobs:
-    for j in range(int(50 * r)):
-        v = Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1) + .15)).normalized(); q = c + Vector((v.x, v.y, v.z * .82)) * r * rnd(.62, 1.0); lo = max(0, min(1, (q.z - 3.0) / 5)); g = rnd(.75, 1.15) * (.62 + .45 * lo); t = Vector((rnd(-1, 1), rnd(-1, 1), rnd(-.6, .6)))
-        p.card(q, (v.cross(t)).normalized() + v * rnd(-.4, .4), v + Vector((rnd(-.7, .7), rnd(-.7, .7), rnd(-.2, .6))), rnd(.75, 1.15), rnd(.75, 1.15), 1, (g * rnd(.9, 1.2), g, g * .8), cen)
-made["oak"] = p.done("oak", ("bark", "leaf"))
+def fir(name, H, wide, first, step, skip=.10):
+    """A spruce: hanging lower branches, uneven lengths, gaps, and a trunk that shows between them."""
+    p = Plant(); lx, ly = rnd(-.12, .12), rnd(-.12, .12); r0 = H * .0155
+    p.limb([Vector((0, 0, -.4)), Vector((0, 0, .15)), Vector((lx * .3, ly * .3, H * .2)), Vector((lx, ly, H * .5)), Vector((lx * .6, ly * .6, H * .8)), Vector((0, 0, H - .3))], [r0 * 1.35, r0 * .95, r0 * .75, r0 * .5, r0 * .25, .012], (.62, .60, .58))
+    for i in range(int(first * 2.2)): # dead stubs under the green
+        a = rnd(0, 2 * pi); z = rnd(.8, first); d = Vector((math.cos(a), math.sin(a), rnd(-.3, .1))); p.limb([Vector((0, 0, z)), Vector((0, 0, z)) + d * rnd(.4, 1.1)], [.022, .004], n=4)
+    z = first; i = 0; side = rnd(0, 6.28)
+    while z < H - .3:
+        t = (z - first) / (H - first); L = wide * (min(1, .62 + t * 3.2)) * (1 - t) ** .66 + .20; m = 9 if t < .6 else 7; L *= rnd(.82, 1.12)
+        for k in range(m):
+            if R.random() < skip * (1.3 - t): continue
+            a = i * 1.1 + 2 * pi * k / m + rnd(-.35, .35); l = L * rnd(.62, 1.18) * (1 + .13 * math.cos(a - side)); d = Vector((math.cos(a), math.sin(a), -.42 + .95 * t + rnd(-.12, .12))); g = rnd(.62, 1.12) * (.78 + .3 * t); c = (g * rnd(.92, 1.12), g, g * rnd(.85, 1.0)); at = Vector((lx * min(1, z / H * 2), ly * min(1, z / H * 2), z + rnd(-.12, .12))); cen = Vector((0, 0, z - 1.0))
+            p.card(at, d, Vector((0, 0, 1)), l * .66, l * 1.05, 1, c, cen, .18, True)
+            s = Vector((-math.sin(a), math.cos(a), 0)); p.card(at, d, (Vector((0, 0, 1)) + s * rnd(1.1, 1.9) * (1 if k % 2 else -1)), l * .62, l * .96, 1, tuple(v * .78 for v in c), cen, .22, True)
+        z += (step * .72 + step * .8 * (1 - t)) * rnd(.8, 1.2); i += 1
+    p.card(Vector((0, 0, H - .75)), Vector((0, 0, 1)), Vector((0, 1, 0)), .34, 1.0, 1, (1, 1, 1), None, 0, True); p.card(Vector((0, 0, H - .75)), Vector((0, 0, 1)), Vector((1, 0, 0)), .34, 1.0, 1, (1, 1, 1), None, 0, True)
+    made[name] = p.done(name, ("bark", "needle"))
+def broad(name, H, trunk, crown, blobs, per, leaf, forks, r0, white=False):
+    """A broad-leaved tree: branches first, then a clump of leaves round the end of each, with sky between them."""
+    p = Plant(); bark = (lambda z: (1, 1, 1)); tr = [Vector((0, 0, -.4)), Vector((0, 0, .15))]; q = tr[-1]; n = 6
+    for i in range(n): q = q + Vector((rnd(-.11, .11), rnd(-.11, .11), (H * .72 - .15) / n)); tr.append(q)
+    rad = [r0 * 1.5, r0 * 1.05] + [r0 * (1 - .13 * (i + 1)) for i in range(n)]; p.limb(tr, rad, n=10); ends = [(tr[-1] + Vector((0, 0, H * .10)), 1.0)]
+    for k in range(forks):
+        i = 1 + min(n, int(1 + (trunk * n) + k / forks * n * (1 - trunk))); a = k * 2.4 + rnd(-.35, .35); u = k / forks; L = crown * rnd(.75, 1.1) * (math.sin(pi * (.24 + .66 * u)) ** .8); P = wander(tr[i], Vector((math.cos(a), math.sin(a), rnd(.25, .55) + u * .9)), L, 4, .20, .05); f = r0 * (.42 - .2 * u); p.limb(P, [f, f * .8, f * .55, f * .3, .01], n=6); ends.append((P[4], 1.0)); ends.append((P[2] + Vector((rnd(-.6, .6), rnd(-.6, .6), rnd(.2, .7))), .75))
+        for q in (2, 3): e = wander(P[q], Vector((rnd(-1, 1), rnd(-1, 1), rnd(.1, .8))), L * .38, 2, .3); p.limb(e, [f * .4, f * .25, .008], n=4); ends.append((e[-1], .72))
+    ends = ends[:blobs]; cen = Vector((0, 0, H * .55)); lo = min(c.z for c, _ in ends); hi = max(c.z for c, _ in ends)
+    for c, s in ends:
+        r = crown * .30 * s * rnd(.8, 1.2); tone = rnd(.78, 1.12)
+        for j in range(int(per * s)):
+            v = Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1) + .2)).normalized(); at = c + Vector((v.x, v.y, v.z * .66)) * r * rnd(.35, 1.05); sun = .60 + .50 * max(0, min(1, (at.z - lo) / (hi - lo + .1))); g = tone * rnd(.78, 1.12) * sun * (.8 if v.z < -.3 else 1); e = Vector((rnd(-1, 1), rnd(-1, 1), rnd(-1, 1))); w = leaf * rnd(.7, 1.2)
+            nn = (at - c).normalized() * .55 + (at - cen).normalized(); p.card(at, (v.cross(e)).normalized() + v * rnd(-.4, .4) + (Vector((0, 0, -.7)) if white else Vector((0, 0, 0))), v + e * .6, w, w, 1, (g * rnd(.92, 1.15), g, g * .78), at - nn)
+    made[name] = p.done(name, ("bark", "leaf"))
+fir("pine", 14.5, 2.75, 1.1, .34) # 0
+broad("oak", 12.6, .26, 4.7, 60, 17, .92, 14, .28) # 1
 p = Plant() # 2 bush
 for k in range(6): a = k * 1.05; p.limb(wander(Vector((0, 0, -.05)), Vector((math.cos(a), math.sin(a), 1.4)), .8, 3, .2), [.03, .022, .015, .006], n=5)
 for j in range(46): v = Vector((R.gauss(0, 1), R.gauss(0, 1), abs(R.gauss(0, 1)) * .9)).normalized(); q = Vector((v.x * .72, v.y * .72, .22 + v.z * .78)) * rnd(.7, 1.05); g = rnd(.65, 1.1) * (.6 + q.z * .45); p.card(q, v.cross(Vector((rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)))), v + Vector((rnd(-.6, .6), rnd(-.6, .6), .3)), rnd(.5, .8), rnd(.5, .8), 1, (g, g * .98, g * .8), Vector((0, 0, 0)))
@@ -157,12 +168,23 @@ for j in range(150):
     for t, w, c in ((0, .004, (.045, .050, .022)), (.45, .012, (.085, .095, .040)), (.60, .017, (.27, .115, .25)), (1, .004, (.38, .18, .36))): q = at + d * h * t; p.V += [q - s * w, q + s * w]; p.U += [(0, t), (1, t)]; p.C += [tuple(v * g for v in c)] * 2; p.N += [Vector((d.x, d.y, .9)).normalized()] * 2
     for i in range(3): b = k + i * 2; p.F.append((b, b + 1, b + 3, b + 2)); p.I.append(0)
 made["heather"] = p.done("heather", ("plain",))
+fir("tallfir", 18.5, 2.35, 5.2, .36, .16) # 8: grown in a wood, bare below
+broad("birch", 13.0, .24, 2.5, 70, 11, .68, 17, .11, True) # 9
+p = Plant() # 10 ferns
+for k in range(11): a = k * 2 * pi / 11 + rnd(-.25, .25); l = rnd(.62, .95); g = rnd(.75, 1.2); p.card(Vector((math.cos(a) * .04, math.sin(a) * .04, 0)), Vector((math.cos(a), math.sin(a), rnd(1.0, 1.7))), Vector((0, 0, 1)), l * .46, l, 0, (g, g, g * .8), Vector((0, 0, -.6)), .38, True)
+made["fern"] = p.done("fern", ("needle",))
+p = Plant(); z = .15; i = 0 # 11 a young fir
+while z < 1.75:
+    t = z / 1.75
+    for k in range(5): a = i * 1.1 + 2 * pi * k / 5 + rnd(-.3, .3); l = (.62 * (1 - t) + .13) * rnd(.75, 1.2); g = rnd(.85, 1.2); p.card(Vector((0, 0, z)), Vector((math.cos(a), math.sin(a), -.05 + .9 * t)), Vector((0, 0, 1)), l * .7, l * 1.1, 0, (g, g, g * .9), Vector((0, 0, z - .5)), .10, True)
+    z += .21; i += 1
+p.card(Vector((0, 0, 1.55)), Vector((0, 0, 1)), Vector((0, 1, 0)), .2, .5, 0, (1, 1, 1), None, 0, True); made["sapling"] = p.done("sapling", ("needle",))
 for k, o in made.items(): print("PLANT", k, sum(len(q.vertices) - 2 for q in o.data.polygons), [round(v, 2) for v in o.dimensions])
 bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in made.values()]
 bpy.ops.export_scene.gltf(filepath=f"{out}/plants.glb", use_selection=True, export_yup=True, export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_materials="EXPORT")
 # ---------------------------------------------------------------- flat pictures for far away
-for k, tex, sc in (("pine", "needle", 10.8), ("oak", "leaf", 10.6)):
+for k, tex, sc, w in (("pine", "needle", 14.8, 512), ("oak", "leaf", 13.4, 1024), ("tallfir", "needle", 18.8, 512), ("birch", "leaf", 14.0, 512)):
     for i in range(2):
         a = i * pi / 2 + .3; mats = {"col": [emit("a", im["bark"]), emit("b", im[tex])], "nor": [emit("c", None, True), emit("d", im[tex], True)]}
-        shoot(made[k], f"{k}{i}", (math.cos(a) * 30, math.sin(a) * 30, sc / 2 - .05), (0, 0, sc / 2 - .05), sc, 512, 512, mats)
+        shoot(made[k], f"{k}{i}", (math.cos(a) * 30, math.sin(a) * 30, sc / 2 - .05), (0, 0, sc / 2 - .05), sc, w, 1024, mats)
 print("DONE trees")
