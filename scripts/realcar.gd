@@ -18,6 +18,7 @@ const S := {
 	"Toro Furia": {"file": "toro_furia", "eye": Vector3(0.36, 1.01, 0.14), "dust": 0.05, "flake": 0.5, "trim": Color("1b1c1e"), "caliper": Color("d8331f")},
 	"Vantiro GT": {"file": "vantiro_gt", "eye": Vector3(0.36, 1.07, 0.18), "dust": 0.05, "flake": 0.8, "trim": Color("6b4a34"), "caliper": Color("d8331f")},
 	"Manta 427": {"file": "manta_427", "eye": Vector3(0.36, 1.10, 0.64), "dust": 0.08, "flake": 0.6, "trim": Color("26211d"), "paint2": Color("eef0f0"), "caliper": Color("d8331f")},
+	"Astore V12": {"file": "astore_v12", "thin": true, "art": true, "eye": Vector3(0.36, 0.95, 0.23), "brow": 9.0, "dust": 0.03, "flake": 0.8, "trim": Color("3a1c12"), "caliper": Color("e0511e")},
 	"Zenith": {"file": "zenith", "eye": Vector3(0.36, 0.99, 0.06), "dust": 0.03, "flake": 0.8, "trim": Color("1a1c1f"), "paint2": Color("15181b"), "caliper": Color("2fc4d8")},
 	"Brawler 70": {"file": "brawler_70", "eye": Vector3(0.36, 1.19, 0.44), "dust": 0.12, "flake": 0.3, "trim": Color("1e1c1a"), "paint2": Color("17181a")},
 	"Volta": {"file": "volta", "eye": Vector3(0.36, 1.26, 0.10), "back": 0.82, "dust": 0.06, "flake": 0.7, "trim": Color("d9d6cf"), "paint2": Color("101214"), "caliper": Color("2f9ec4")},
@@ -46,7 +47,7 @@ static func has(m: String) -> bool: return S.has(m)
 static func paint(m: String, col: Color, c2 := Color.BLACK) -> ShaderMaterial:
 	var k := "%s|%s|%s" % [m, col.to_html(), c2.to_html()]
 	if mats.has(k): return mats[k]
-	var s: Dictionary = S[m]; var r := ShaderMaterial.new(); r.shader = load("res://shaders/car.gdshader")
+	var s: Dictionary = S[m]; var r := ShaderMaterial.new(); r.shader = load("res://shaders/car_thin.gdshader" if s.has("thin") else "res://shaders/car.gdshader")
 	r.set_shader_parameter("noise", load("res://assets/world/tex/noise.webp")); var l := col.srgb_to_linear() * float(s.get("tone", 1.0)); l *= minf(1.0, 0.52 / maxf(maxf(l.r, l.g), maxf(l.b, 0.01))) # real white paint is not as bright as pure white, which glares in the sun
 	r.set_shader_parameter("paint", Color(l, 1.0).linear_to_srgb())
 	r.set_shader_parameter("brow", s.get("brow", s.eye.y - 0.14))
@@ -62,17 +63,19 @@ static func glass(m: String) -> ShaderMaterial:
 		var r := ShaderMaterial.new(); r.shader = load("res://shaders/carglass.gdshader"); r.set_shader_parameter("dark", S[m].get("dark", 0.40)); mats[k] = r
 	return mats[k]
 
+## Everything to load for a car: the detailed model, the light ones, and screens and lettering with their own pictures where it has them.
+static func files(m: String) -> Array: return [path(m), path(m, true)] + (["res://assets/cars/%s_art.glb" % S[m].file] if S[m].has("art") else [])
 static func path(m: String, far := false) -> String: return "res://assets/cars/%s%s.glb" % [S[m].file, "_far" if far else ""]
 
 ## Starts loading a car in the background. Only the engine's own loader may do this: two threads calling load() on these files can lock the game up.
 static func prepare(m: String) -> void:
 	if DisplayServer.get_name() == "headless": return # without graphics the engine cannot make meshes on two threads at once
-	if not scenes.has(S[m].file): for p in [path(m), path(m, true)]: if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(p)
+	if not scenes.has(S[m].file): for p in files(m): if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(p)
 ## Loads still running when the game closes would crash it, so they are seen through first.
 static func finish() -> void:
 	for m in S:
-		for p in [path(m), path(m, true)]: if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: ResourceLoader.load_threaded_get(p)
-static func is_loaded(m: String) -> bool: return scenes.has(S[m].file) or [path(m), path(m, true)].all(func(p): return ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
+		for p in files(m): if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: ResourceLoader.load_threaded_get(p)
+static func is_loaded(m: String) -> bool: return scenes.has(S[m].file) or files(m).all(func(p): return ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
 
 ## The paint belongs to the mesh, so every colour needs its own. Copying one means fetching it back from the graphics card, which is slow, so the first colour just takes the original.
 static func mine(me: ArrayMesh) -> ArrayMesh:
@@ -82,7 +85,7 @@ static func mine(me: ArrayMesh) -> ArrayMesh:
 ## Main thread only.
 static func build(m: String, col: Color, c2 := Color.BLACK) -> Dictionary:
 	var f: String = S[m].file
-	if not scenes.has(f): scenes[f] = [path(m), path(m, true)].map(func(p): return ResourceLoader.load_threaded_get(p) if ResourceLoader.load_threaded_get_status(p) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED] else load(p))
+	if not scenes.has(f): scenes[f] = files(m).map(func(p): return ResourceLoader.load_threaded_get(p) if ResourceLoader.load_threaded_get_status(p) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED] else load(p))
 	var root: Node = scenes[f][0].instantiate(); var out := {}
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var me: ArrayMesh = mine(n.mesh) # the paint belongs to the mesh, and each colour has its own
@@ -95,7 +98,12 @@ static func build(m: String, col: Color, c2 := Color.BLACK) -> Dictionary:
 		if out[of].size() < 3: out[of].append([null, null])
 		var me: ArrayMesh = mine(n.mesh); for i in me.get_surface_count(): me.surface_set_material(i, glass(m) if of == "glass" else paint(m, col, c2))
 		out[of][2][int(nm.right(1)) - 1] = me
-	root.free(); return out
+	root.free()
+	if S[m].has("art"):
+		root = scenes[f][2].instantiate()
+		for n in root.find_children("*", "MeshInstance3D", true, false): out["art"] = [n.mesh, n.position]
+		root.free()
+	return out
 
 static func eye(m: String, seat: int) -> Vector3:
 	var s: Dictionary = S[m]; var e: Vector3 = s.eye

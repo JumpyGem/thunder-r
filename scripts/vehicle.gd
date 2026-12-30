@@ -166,6 +166,7 @@ func setup(v: Dictionary) -> void:
 		if nm.begins_with("k") or nm in ["sw", "tracks"]: mi.visibility_range_end = 260 if nm != "tracks" else 900
 		if nm == "flame": mi.visible = false; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if nm == "glass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # clear glass throws no shadow worth drawing
+		if nm == "art": mi.visibility_range_end = 40; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if nm == "sw": mi.basis = Basis(Vector3.RIGHT, -0.4)
 		parts[nm] = mi
 		if e.size() > 2: _light(mi, e[2], nm)
@@ -654,6 +655,7 @@ func _dents(h: float) -> void:
 	if not Realcar.has(model) or absf(h - dented) < 0.02: return
 	dented = h
 	for k in ["hull", "glass"]: _tell(k, "hurt", smoothstep(0.08, 1.0, h))
+	if parts.has("art"): parts.art.visible = h < 0.3 # a hard crash kills the screens, which would otherwise float off the bent dashboard
 
 ## Smoke, fire and soot, worked out from the shared condition so every player sees the same.
 func _injuries(dt: float) -> void:

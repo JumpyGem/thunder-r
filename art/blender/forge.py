@@ -167,9 +167,9 @@ def finish_car(out, origins={}, gone=("glass",)):
     sc = bpy.context.scene; done = []; tri = 0
     for name, obs in parts.items():
         for o in obs:
-            me = o.data; ca = me.color_attributes.new("Col", 'BYTE_COLOR', 'CORNER'); ks = [IDS.index("lamp" if name == "lamps" and m.name == "lens" else m.name) * 10 / 255 for m in me.materials]
+            me = o.data; ca = me.color_attributes.new("Col", 'BYTE_COLOR', 'CORNER'); ks = [(int(m.name[3:]) if m.name[:3] == "own" else IDS.index("lamp" if name == "lamps" and m.name == "lens" else m.name)) * 10 / 255 for m in me.materials]; al = [0.0 if m.name[:3] == "own" else 1.0 for m in me.materials]
             a = np.ones(len(me.loops) * 4, dtype=np.float32); mi = np.empty(len(me.polygons), dtype=np.int32); me.polygons.foreach_get("material_index", mi); lt = np.empty(len(me.polygons), dtype=np.int32); me.polygons.foreach_get("loop_total", lt)
-            a[0::4] = np.repeat(np.array(ks)[mi], lt); a[2::4] = 1.0 if o.get("inside") else 0.0; ca.data.foreach_set("color", a)
+            a[0::4] = np.repeat(np.array(ks)[mi], lt); a[2::4] = 1.0 if o.get("inside") else 0.0; a[3::4] = np.repeat(np.array(al)[mi], lt); ca.data.foreach_set("color", a)
     if "lamps" in parts: parts["hull"] += parts.pop("lamps")
     one = bpy.data.materials.new("car"); one.use_nodes = True
     def join(obs):
