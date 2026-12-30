@@ -282,7 +282,7 @@ static func _pieces(k: Kit, cell: float) -> Array:
 ## A building or its furniture in plaster, brick and wood. Below the roof it stays dry.
 static func _dressed(k: Kit, roof: float) -> ArrayMesh:
 	var m := k.mesh()
-	if not k.V.is_empty(): m.surface_set_material(0, Look.mat("wall", {"roof": roof}, "house" if roof < 100.0 else "room"))
+	if not k.V.is_empty(): m.surface_set_material(0, Look.mat("wall", {"roof": roof}, "fit" if roof < 0.0 else ("house" if roof < 100.0 else "room")))
 	return m
 
 func _mesh(k: Kit, parent: Node3D, collide := true, skin := "wall") -> MeshInstance3D:
@@ -510,6 +510,9 @@ func _place(root: Node3D, s: Dictionary, b: Dictionary) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = bk.get_meta("mesh")
 	n.set_meta("b", s.buildings.find(b)); n.add_child(mi)
+	if bk.fit != null:
+		if not bk.has_meta("omesh"): bk.set_meta("omesh", _dressed(bk.fit, -50.0))
+		var oi := MeshInstance3D.new(); oi.mesh = bk.get_meta("omesh"); oi.visibility_range_end = 240.0; n.add_child(oi)
 	if bk.indoor.V.size() > 0:
 		if not bk.has_meta("fmesh"): bk.set_meta("fmesh", _dressed(bk.indoor, 1000.0))
 		var fi := MeshInstance3D.new()
@@ -528,11 +531,16 @@ func _place(root: Node3D, s: Dictionary, b: Dictionary) -> void:
 		var d: Dictionary = bk.doors[0]
 		var sub: Vector3 = bk.get_meta("sub") if bk.has_meta("sub") else Vector3.ZERO
 		var leaf := MeshInstance3D.new()
-		var key := "door%.1f" % d.w
+		var iron: bool = Fort.NAMES.has(b.type); var key := "door%.1f%s" % [d.w, "i" if iron else ""]
 		if not door_mesh.has(key):
 			var dk := Kit.new()
 			dk.box(Vector3(d.w / 2, 1.06, 0), Vector3(d.w - 0.04, 2.1, 0.06), Color("5a4634"), false)
 			dk.box(Vector3(d.w - 0.14, 1.0, 0.05), Vector3(0.05, 0.05, 0.06), Color("d0c9b5"), false)
+			if iron: # a steel door with a kick plate and a barred pane
+				dk = Kit.new(); Fort.bar(dk, Vector3(d.w / 2, 1.06, 0), Vector3(d.w - 0.04, 2.1, 0.06), Color("4c564a"))
+				for z in [-0.035, 0.035]:
+					Fort.bar(dk, Vector3(d.w / 2, 0.18, z), Vector3(d.w - 0.12, 0.28, 0.012), Color("7f8688")); Fort.bar(dk, Vector3(d.w / 2, 1.62, z), Vector3(0.36, 0.46, 0.012), Color("1b2226")); Fort.bar(dk, Vector3(d.w - 0.16, 1.02, z * 1.8), Vector3(0.05, 0.24, 0.05), Color("9aa0a3"))
+					for x in [-0.09, 0.0, 0.09]: Fort.bar(dk, Vector3(d.w / 2 + x, 1.62, z * 1.3), Vector3(0.016, 0.46, 0.012), Color("4c564a"))
 			door_mesh[key] = _dressed(dk, 1000.0)
 		leaf.mesh = door_mesh[key]
 		leaf.position = d.pos + sub; leaf.visibility_range_end = 120.0
@@ -708,19 +716,21 @@ static func _many(root: Node3D, m: Mesh, buf: PackedFloat32Array, shadow: bool) 
 
 ## The air station and the airport: fence, runways, helipads, lamps, and for the airport its airliners.
 func _air_extra(s: Dictionary, k: Kit, root: Array, ops: Array) -> void:
-	var h: Vector2 = s.half; var q: int = s.q
+	var h: Vector2 = s.half; var q: int = s.q; var wire: Array = []
 	for side in 4:
 		var hor := side < 2; var L: float = h.x if hor else h.y; var at: float = (h.y if hor else h.x) * (1 if side % 2 else -1); var x := -L
 		while x < L:
 			var m := x + 5.0; var c := Vector3(m, 1.3, at) if hor else Vector3(at, 1.3, m); x += 10.0
 			if s.gates.any(func(g): return g.distance_to(Vector2(c.x, c.z)) < 12.0): continue
-			k.box(c, Vector3(10, 2.6, 0.12) if hor else Vector3(0.12, 2.6, 10), Color("5d655c")); k.box(c + Vector3(0, 1.45, 0), Vector3(10, 0.25, 0.4) if hor else Vector3(0.4, 0.25, 10), Color("8b9195"), false)
+			Fort.wall(k, Transform3D(Basis(Vector3.UP, 0.0 if hor else PI / 2), Vector3(c.x, 0, c.z))); wire.append(Transform3D(Basis(Vector3.UP, 0.0 if hor else PI / 2), Vector3(c.x, 3.12, c.z)))
+	_wire(root, ops, wire)
 	for g in s.gates:
 		var ax := Vector2(0, 1) if absf(g.x) > absf(g.y) - 1.0 and absf(absf(g.x) - h.x) < 1.0 else Vector2(1, 0)
 		for e in [-9.0, 9.0]:
 			var c := Vector3(g.x + ax.x * e, 2.0, g.y + ax.y * e)
-			k.box(c, Vector3(2.6, 4.0, 2.6), D.FACTIONS[s.fac].camo.lightened(0.15) if s.type == "airbase" else Color("e7ebee")); k.box(c + Vector3(0, 2.2, 0), Vector3(3.2, 0.3, 3.2), Color("3b4043") if s.type == "airbase" else Color("2367b0"))
+			if s.type != "airbase": k.box(c, Vector3(2.6, 4.0, 2.6), Color("e7ebee")); k.box(c + Vector3(0, 2.2, 0), Vector3(3.2, 0.3, 3.2), Color("2367b0"))
 			_flag(k, root, c + Vector3(0, 2, 0), s.fac, 5.0)
+		if s.type == "airbase": _gate(s, k, root, ops, g)
 		var tx: String = s.name.to_upper(); var gp: Vector2 = g
 		root[1].append(func():
 			var n := Node3D.new(); n.position = Vector3(gp.x, 6.6, gp.y); n.rotation.y = 0.0 if ax.x > 0 else PI / 2; root[0].add_child(n)
@@ -765,8 +775,34 @@ func _air_extra(s: Dictionary, k: Kit, root: Array, ops: Array) -> void:
 			if first: k.box(c + Vector3(0.5, 1.2, 0), Vector3(0.8, 0.8, 1.2), Color("e0b52e"))
 			else: for j in 3: k.box(c + Vector3(-0.6 + j * 0.6, 1.0, -0.2 + (j % 2) * 0.4), Vector3(0.5, 0.4 + 0.1 * j, 0.7), [Color("8c2f39"), Color("2f4f6f"), Color("3d5a3a")][(i + j) % 3], false)
 
+## Coils of wire on top of a wall, in lengths that are skipped when they are far off.
+func _wire(root: Array, ops: Array, at: Array) -> void:
+	var by := {}
+	for t in at:
+		var c := Vector2i(floori(t.origin.x / 60.0), floori(t.origin.z / 60.0))
+		if not by.has(c): by[c] = []
+		for x in [-2.5, 2.5]: by[c].append(t * Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)))
+	for c in by: ops.append(func(): var n := _many(root[0], Fort.coil(), Terrain.buffer(by[c]), false); n.visibility_range_end = 110.0)
+
+## A way into a base: pillars and folded gates, the guard post beside the road with its barrier up, and concrete blocks outside.
+func _gate(s: Dictionary, k: Kit, root: Array, ops: Array, g: Vector2) -> void:
+	var out := g.normalized(); var side := out.orthogonal(); var put := func(along: float, over: float) -> Vector3: var p := g + out * along + side * over; return Vector3(p.x, 0, p.y)
+	Fort.gate(k, Transform3D(Basis(Vector3.UP, atan2(out.x, out.y)), Vector3(g.x, 0, g.y)), s.fac)
+	if not s.gates.any(func(q): return q.distance_to(g) < 5.0): return # no road here
+	for e in [-1.0, 1.0]: _lamp(root, put.call(0.0, e * 7.2) + Vector3(0, 4.6, 0), false, 17.0)
+	for e in [1.0, -1.0]:
+		var p: Vector3 = put.call(-15.0, e * 14.2)
+		if s.buildings.any(func(b): return b.lp.distance_to(Vector2(p.x, p.z)) < 6.0 + Vector2(Buildings.SIZE[b.type][0], Buildings.SIZE[b.type][1]).length() / 2.0) or s.get("props", []).any(func(o): return o.lp.distance_to(Vector2(p.x, p.z)) < 5.0 + Vector2(BaseKit.F[o.k][0], BaseKit.F[o.k][1]).length() / 2.0): continue
+		var to: Vector2 = -side * e
+		k.box(p + Vector3(0, 0.03, 0), Vector3(8.0, 0.1, 8.0), Color("85867f"), false)
+		ops.append(func(): var n := Outpost.post(); n.position = p + Vector3(0, 0.05, 0); n.rotation.y = atan2(to.y, -to.x); root[0].add_child(n))
+		break
+	for e in [-1.0, 1.0]:
+		for i in 5: var p: Vector3 = put.call(4.0 + i * 1.75, e * (10.4 + (i % 2) * 0.12)); ops.append(func(): var b := Outpost.barrier(); b.position = p + Vector3(0, W.height(Vector2(s.c.x + p.x, s.c.y + p.z)) - s.h - 0.02, 0); b.rotation.y = atan2(-out.y, out.x) + 0.05 * sin(i * 2.3); root[0].add_child(b))
+
 func _base_extra(s: Dictionary, k: Kit, root: Array, ops: Array) -> void:
 	var h: Vector2 = s.half
+	var wire: Array = []
 	# perimeter fence with a gap at each gate
 	for side in 4:
 		var hor := side < 2
@@ -777,14 +813,13 @@ func _base_extra(s: Dictionary, k: Kit, root: Array, ops: Array) -> void:
 			var m := t + 5.0
 			if absf(m) > 12:
 				var c := Vector3(m, 1.3, at) if hor else Vector3(at, 1.3, m)
-				k.box(c, Vector3(10, 2.6, 0.12) if hor else Vector3(0.12, 2.6, 10), Color("5d655c"))
-				k.box(c + Vector3(0, 1.45, 0), Vector3(10, 0.25, 0.4) if hor else Vector3(0.4, 0.25, 10), Color("8b9195"), false)
+				Fort.wall(k, Transform3D(Basis(Vector3.UP, 0.0 if hor else PI / 2), Vector3(c.x, 0, c.z))); wire.append(Transform3D(Basis(Vector3.UP, 0.0 if hor else PI / 2), Vector3(c.x, 3.12, c.z)))
 			t += 10.0
 		for g in [-9.0, 9.0]:
 			var c := Vector3(g, 2.0, at) if hor else Vector3(at, 2.0, g)
-			k.box(c, Vector3(2.6, 4.0, 2.6), D.FACTIONS[s.fac].camo.lightened(0.15))
-			k.box(c + Vector3(0, 2.2, 0), Vector3(3.2, 0.3, 3.2), Color("3b4043"))
 			_flag(k, root, c + Vector3(0, 2, 0), s.fac, 5.0)
+		_gate(s, k, root, ops, Vector2(0, at) if hor else Vector2(at, 0))
+	_wire(root, ops, wire)
 	var q: int = s.q
 	var put := func(p: Vector2, y: float, sz: Vector3, col: Color, sol := false):
 		var part := "heli" if p.y == -110 else ("core" if p.y == 60 else "air")

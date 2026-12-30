@@ -34,7 +34,7 @@ static func get_kit(type: String, fac: int, variant := 0) -> Kit:
 	var s: Array = SIZE[type]
 	k.size = Vector2(s[0], s[1])
 	k.indoor = Kit.new()
-	_make(k, type, fac, variant)
+	_make(k, type, fac, variant); Fort.fit(k, type, fac)
 	cache_lock.lock()
 	if cache.has(key): k = cache[key] # the loading thread got there first
 	else: cache[key] = k

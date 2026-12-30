@@ -11,6 +11,7 @@ var glass_v := PackedVector3Array()
 var solid := PackedVector3Array()
 var indoor: Kit               # when set, furniture is drawn into this separate mesh so it can be hidden from far away
 var xf := Transform3D.IDENTITY
+var fit: Kit                  # what is fixed to the outside of a base building, drawn near by only
 var furn_log: Array = []      # {kind, rect, y0, y1}
 var walls: Array = []         # Rect2 of solid wall pieces that reach the floor
 var tall_windows: Array = []  # {rect, sill}

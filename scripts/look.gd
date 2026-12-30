@@ -47,7 +47,7 @@ static func mat(n: String, p := {}, key := "") -> ShaderMaterial:
 
 ## Rain darkens the ground and fills puddles.
 static func set_wet(v: float) -> void:
-	for k in ["ground", "road", "wall", "wallhouse", "wallroom"]: if mats.has(k): mats[k].set_shader_parameter("wet", v)
+	for k in ["ground", "road", "wall", "wallhouse", "wallroom", "wallfit"]: if mats.has(k): mats[k].set_shader_parameter("wet", v)
 
 static func sky_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/sky.gdshader")
