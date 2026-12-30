@@ -38,7 +38,7 @@ void fragment() {
 			glow = g * (1.1 + lit); break; }
 		case 17: col = vec3(0.010); ro = 0.12; ct = 1.0; break;
 		case 18: col = caliper; ro = 0.3; ct = 0.6; break;
-		case 22: col = vec3(0.40, 0.385, 0.36) * (0.94 + 0.06 * fract(sin(dot(floor(op.xz * 500.0), vec2(12.98, 78.23))) * 43758.5)); ro = 0.95; dirt = 0.0; break;
+		case 22: col = vec3(0.49, 0.52, 0.56) * (0.94 + 0.06 * fract(sin(dot(floor(op.xz * 500.0), vec2(12.98, 78.23))) * 43758.5)); ro = 0.95; dirt = 0.0; break;
 		case 21: col = vec3(0.9, 0.42, 0.04); ro = 0.5; glow = vec3(1.0, 0.42, 0.03) * 1.6; dirt = 0.0; break;
 		case 23: col = vec3(0.42, 0.25, 0.115); ro = 0.9; dirt = 0.3; break;
 		case 24: col = vec3(0.60, 0.61, 0.60); ro = 0.42; break;
@@ -46,10 +46,11 @@ void fragment() {
 		case 19: col = vec3(0.022) * (mod(floor(op.x * 90.0 + op.y * 90.0) + floor(op.z * 90.0), 2.0) < 0.5 ? 1.5 : 0.7); ro = 0.3; ct = 1.0; break;
 	}
 	if (camo > 0.0 && (id == 0 || id == 10)) { vec3 cw = pow(abs(normalize(on)), vec3(4.0)); cw /= cw.x + cw.y + cw.z; float cn = tri(op * 0.16 + 0.37, cw) * 0.8 + tri(op * 0.5 + 0.1, cw) * 0.2; col = mix(col, paint2 * (id == 10 ? 0.8 : 1.0), smoothstep(0.50, 0.515, cn) * camo); }
-	dirt *= 1.0 - 0.92 * indoors; if (indoors > 0.5 && id == 1) { float hi = smoothstep(brow, brow + 0.05, op.y) * step(0.22, abs(op.x)); col = mix(vec3(0.085, 0.082, 0.078), vec3(0.40, 0.385, 0.36), hi); ro = mix(0.75, 0.92, hi); } // soft-touch plastic, and pale trim round the windows from the shoulder up
+	dirt *= 1.0 - 0.92 * indoors; if (indoors > 0.5 && id == 1) { float hi = smoothstep(brow, brow + 0.05, op.y) ; col = mix(vec3(0.085, 0.082, 0.078), vec3(0.49, 0.52, 0.56), hi); ro = mix(0.75, 0.92, hi); } // soft-touch plastic, and pale trim round the windows from the shoulder up
 	vec3 w = pow(abs(normalize(on)), vec3(4.0)); w /= w.x + w.y + w.z; float a = tri(op * 0.55, w); float b = tri(op * 2.3 + 0.3, w); float c = tri(op * 9.0 + 0.7, w);
 	bool wheel = id == 2 || id == 9; float h = wheel ? 0.35 : op.y;
 	ro += (b - 0.5) * (ct > 0.5 ? 0.03 : 0.12);
+	if (id == 4 && indoors > 0.5) ro = 0.04; // mirrors
 	if (wear > 0.0 && (id == 0 || id == 3 || id == 9)) { vec3 e = fwidth(normalize(NORMAL)); float cv = clamp(length(e) / max(length(fwidth(VERTEX)), 0.0001) * 0.010, 0.0, 1.0); float wr = clamp(cv * smoothstep(0.45, 0.62, b * 0.6 + c * 0.4) * wear, 0.0, 1.0) * smoothstep(14.0, 5.0, -VERTEX.z); col = mix(col, vec3(0.30, 0.29, 0.28), wr); me = mix(me, 0.6, wr); ct *= 1.0 - wr; }
 	if (hurt > 0.0 && id == 0) { float sc = smoothstep(0.62, 0.70, c * 0.5 + b * 0.5 + hurt * 0.16) * hurt; col = mix(col, vec3(0.16, 0.155, 0.15), sc); ct *= 1.0 - sc; ro = mix(ro, 0.55, sc); }
 	float mudd = min(1.0, mud * 0.55 + muck * 1.05); float dusty = dust * 0.6 + muck * 0.55;

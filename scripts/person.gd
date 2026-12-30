@@ -333,6 +333,7 @@ func pose(dt: float, moved: float) -> void:
 			w.lean = -1.15; w.hp = 0.9; w.y = 0.95; w.tl = -0.25 + sin(t * 7) * 0.25; w.tr = -0.25 - sin(t * 7) * 0.25; w.L = Vector3(-0.3, 0.55 + sin(t * 3.4) * 0.3, -0.3); w.R = Vector3(0.3, 0.55 - sin(t * 3.4) * 0.3, -0.3)
 		SIT, DRIVE:
 			w.y = 0.45; w.lean = 0.1; w.hp = -0.06; w.tl = 1.42 + low * 0.1; w.tr = w.tl; w.kl = -1.3 + low * 1.1; w.kr = w.kl; w.L = Vector3(-0.13, 0.03, -0.36); w.R = Vector3(0.13, 0.03, -0.36)
+			if is_instance_valid(ride) and Realcar.S.get(ride.model, {}).has("legs"): var lg: Vector3 = Realcar.S[ride.model].legs[mini(ride_seat, 1)]; w.tl = lg.x; w.tr = lg.x; w.kl = lg.y; w.kr = lg.y; w.yl = lg.z; w.yr = -lg.z # astride, feet on the pegs
 			w.g = Vector3(0.02, 0.12, -0.36); w.gr = Vector3(1.35, 0.0, 0.1)
 			if anim == DRIVE: w.L = Vector3(-0.15, 0.335 + sin(t * 1.1) * 0.008, -0.45); w.R = Vector3(0.15, 0.335 - sin(t * 1.1) * 0.008, -0.45) # ten and two on the wheel
 		TALK:

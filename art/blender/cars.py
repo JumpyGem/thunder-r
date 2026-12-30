@@ -150,15 +150,44 @@ CAB2 = "paint2" if "roof" in S or g("roof2") else "paint"
 under_ = lambda f: f.normal.z < -0.7 and all(v.co.z < base(min(max(v.co.y, Y0), Y1)) - 0.04 for v in f.verts)
 shell(CAB, 0, CAB2, CAB2, openings(0.026), drop=lambda f, m, d: under_(f) if m != "rubber" else min(d) > 0.012 or (OPEN and abs(f.normal.y) > 0.9))
 if "lining" not in mats: mat("lining", (.30, .29, .27), .9)
+if "cream" not in mats: mat("cream", (.6, .61, .6), .4)
 if not OPEN: shell(cabin(0.005), 0, "lining", "lining", openings(0.030), drop=lambda f, m, d: m == "rubber" or under_(f), flip=True) # close behind the outer skin, so that no sky shows between it and the lining
 LINE = cabin(0.024); shell(LINE, 0, "lining", "lining", openings(0.12), drop=lambda f, m, d: m == "rubber" or under_(f), flip=True)
 def pane(v, w, m, r=0.03, mir=True, trim="rubber"):
-    n0 = len(parts.get("hull", ())); lay(v, grow(w, 0.022 if mir else 0.018), [grow(w, -0.010 if mir else -0.004)], t=0.016, off=-0.036, m="plastic", r=r + 0.02, mirror=mir, bev=0.005) # the moulding round the window indoors
+    n0 = len(parts.get("hull", ())); lay(v, grow(w, 0.022 if mir else 0.018), [grow(w, -0.010 if mir else -0.004)], t=0.016, off=-0.036, m="lining", r=r + 0.02, mirror=mir, bev=0.005) # the moulding round the window indoors
     for o in parts["hull"][n0:]: o["inside"] = 1
     lay(v, grow(w, 0.007), [grow(w, -0.013)], t=0.012, off=0.001, m=trim, r=r, mirror=mir, bev=0.004); lay(v, grow(w, -0.002), t=0.004, off=-0.008, m=m, part="glass", r=r, mirror=mir, bev=0.001, step=0.10, seg=1)
 for i, w in enumerate(WIN): pane(cside, w, "glass" if i == 0 else g("privacy", "glass"), trim=g("wintrim", "rubber"))
 pane(WS, ws, "glass", 0.05, False)
 if not OPEN and not g("norear"): pane(RS, rs, g("privacy", "glass"), 0.05, False)
+def wtop(w, y): # the top edge of a side window
+    q = sorted(p[:2] for p in w[:-5]); return next((a[1] + (b[1] - a[1]) * (y - a[0]) / max(b[0] - a[0], 1e-6) for a, b in zip(q, q[1:]) if a[0] <= y <= b[0]), q[0][1] if y < q[0][0] else q[-1][1])
+def strip(rows, m, part="hull"): # a smooth sheet through rows of points, seen from the seats
+    for s in (1, -1):
+        bm = bmesh.new(); vs = [[bm.verts.new((p.x * s, p.y, p.z)) for p in r] for r in rows]; mid = Vector((0, (C0 + C2) / 2, H - 0.45))
+        for A, B_ in zip(vs, vs[1:]):
+            for i in range(len(A) - 1): bm.faces.new((A[i], A[i + 1], B_[i + 1], B_[i]))
+        bm.normal_update()
+        if sum((mid - f.calc_center_median()).dot(f.normal) for f in bm.faces) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        me = bpy.data.meshes.new("strip"); bm.to_mesh(me); bm.free(); put(me, m, part, smooth=80); parts[part][-1]["inside"] = 1
+if WIN and not OPEN:
+    w0 = WIN[0]; yf = max(p[0] for p in w0); lo_ = lambda y: base(y) + g("sill", 0.016); ye = yf
+    while ye > yf - 0.20 and wtop(w0, ye) - lo_(ye) < 0.15: ye -= 0.01
+    if yf - ye > 0.03: # the sharp front corner of the window is a solid panel, which carries the mirror
+        q = [(ye, lo_(ye) - .004, 0), (yf + .004, lo_(yf) - .004, 0), (yf + .004, wtop(w0, yf) + .004, 0)] + [(yf + (ye - yf) * i / 4, wtop(w0, yf + (ye - yf) * i / 4) + .006, 0) for i in range(1, 5)]
+        lay(cside, q, t=.010, off=-.001, m="plastic", r=0, step=.05); n0 = len(parts["hull"]); lay(cside, grow(q, .012), t=.010, off=-.048, m="plastic", r=0, step=.05)
+        for o in parts["hull"][n0:]: o["inside"] = 1
+    tp = [p for p in ([(yf + .01, wtop(w0, yf))] + [p[:2] for p in w0[:-5]]) if p[0] > C1 - .05]; tp.append((C1 - .06, wtop(w0, C1 - .06))); rows = [] # the trim down the windscreen pillar, from glass to glass
+    def along(P, t):
+        L_ = [math.dist(a, b) for a, b in zip(P, P[1:])]; d = t * sum(L_)
+        for a, b, l in zip(P, P[1:], L_):
+            if d <= l or b is P[-1]: k = min(1, d / max(l, 1e-6)); return (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
+            d -= l
+    for i in range(25):
+        t = i / 24; a, na = WS.hit(ws[1][0] + (ws[2][0] - ws[1][0]) * t - .030, ws[1][1] + (ws[2][1] + .03 - ws[1][1]) * t); u, v_ = along(tp, t); b, nb = cside.hit(u, v_ - .008)
+        rows.append([a - na * .020, a - na * .050, a.lerp(b, .3) - na.lerp(nb, .3).normalized() * .060, a.lerp(b, .7) - na.lerp(nb, .7).normalized() * .060, b - nb * .050, b - nb * .020])
+    for _ in range(3): rows = [rows[0]] + [[(p + q_ * 2 + r_) / 4 for p, q_, r_ in zip(rows[i - 1], rows[i], rows[i + 1])] for i in range(1, 24)] + [rows[-1]]
+    strip(rows, "lining")
 if not TWO: # black middle pillar
     zt = top(BP) - 0.075; zl = base(BP) + 0.02; lay(cside, [(BP - 0.044, zl, 0), (BP + 0.044, zl, 0), (BP + 0.040, zt, 0), (BP - 0.040, zt, 0)], t=0.006, off=0.002, m="gloss", r=0.004)
 # ------------------------------------------------ holes in the body
@@ -260,6 +289,7 @@ my = C0 - g("mirror", 0.36); mz = base(my) + 0.075 + g("mirrorup", 0.0); mx = dw
 box((0.20, 0.10, 0.125) if not SQ else (0.17, 0.09, 0.19), (mx, my, mz + SQ * 0.04), g("mirrorm", "paint"), mirror=True, bev=0.042, seg=5, rot=(0, 0, 10)); box((0.17, 0.006, 0.098) if not SQ else (0.14, 0.006, 0.16), (mx - 0.009, my - 0.0505 if not SQ else my - 0.046, mz + SQ * 0.04), "bright", mirror=True, bev=0.0025, rot=(0, 0, 10)); rod((dw(my) - 0.02, my + 0.03, base(my) + 0.015), (mx - 0.05, my + 0.015, mz - 0.03), 0.014, "plastic", n=8, mirror=True)
 for s in g("wipers", (-1, 1)):
     a = WS.at(0.012); vb = ws[0][1]; wx = ws[1][0]; p0 = Vector(a(s * wx * 0.18 + 0.12, vb + 0.0, 0)); p1 = Vector(a(s * wx * 0.18 - wx * 0.35, vb + 0.10, 0)); rod(p0, p1, 0.006, "plastic", n=6); f = WS.at(0.008); q = [Vector(f(s * wx * 0.18 - wx * 0.62 + wx * 0.85 * i / 6, vb + 0.055 + 0.01 * i / 6, 0)) for i in range(7)]; tube(q, 0.006, "rubber", n=1, bend=0.005)
+for o in [o for o in parts["hull"] if o.data.materials[0].name == "bright"][-2:]: o["inside"] = 1 # nobody drives with dirty mirrors
 fz = g("platef"); bz = g("plateb", zb(Y0) + 0.18)
 def number(v, z, s):
     """A number plate on a plinth, clear of the bodywork along its whole width."""
@@ -307,11 +337,11 @@ if True: # door cards with an armrest, a pull, switches, a speaker and a pocket
     if not TWO: card(BP - 0.06, max(TUB + 0.05, REAR - 0.30))
 # dashboard: a soft top, a cowl over the dials, a screen, vents and a glovebox
 box((wide * 2 + 0.02, fw - DASH + 0.05, 0.07), (0, (fw + DASH) / 2 - 0.02, dt - 0.035), "plastic", bev=0.03, seg=4); box((wide * 2, 0.16, 0.20), (0, DASH + 0.075, dt - 0.15), "plastic", bev=0.04, seg=4); box((wide * 2 - 0.02, 0.03, 0.055), (0, DASH - 0.008, dt - 0.115), trim, bev=0.012, seg=3)
-box((0.34, 0.15, 0.05), (-0.36, DASH + 0.02, dt + 0.030), "plastic", bev=0.022, seg=4); box((0.29, 0.02, 0.085), (-0.36, DASH + 0.035, dt - 0.018), "plastic", bev=0.01); 
-if g("dials", "screen") == "screen": box((0.26, 0.006, 0.07), (-0.36, DASH + 0.022, dt - 0.018), "screen", bev=0.002)
+box((0.36, 0.20, 0.035), (-0.36, DASH - 0.010, dt + 0.052), "plastic", bev=0.016, seg=4); box((0.32, 0.10, 0.115), (-0.36, DASH + 0.008, dt - 0.012), "plastic", bev=0.02, seg=3); 
+if g("dials", "screen") == "screen": box((0.28, 0.008, 0.092), (-0.36, DASH - 0.044, dt - 0.012), "gloss", bev=0.003); box((0.26, 0.006, 0.076), (-0.36, DASH - 0.048, dt - 0.012), "screen", bev=0.002)
 else:
-    for x in (-0.43, -0.29): lathe([(0.0, 0.043), (0.014, 0.046), (0.014, 0.038), (0.002, 0.037)], (x, DASH + 0.026, dt - 0.014), "bright", axis='y', n=28, rot=(0, 0, 180)); lathe([(0.0, 0.038), (0.003, 0.0)], (x, DASH + 0.022, dt - 0.014), "screen", axis='y', n=24, rot=(0, 0, 180))
-if g("dials", "screen") == "screen": box((0.26, 0.014, 0.15), (0.02, DASH - 0.030, dt - 0.045), "gloss", bev=0.006); box((0.24, 0.004, 0.13), (0.02, DASH - 0.038, dt - 0.045), "screen", bev=0.001)
+    for x in (-0.43, -0.29): lathe([(0.0, 0.043), (0.014, 0.046), (0.014, 0.038), (0.002, 0.037)], (x, DASH - 0.040, dt - 0.012), "bright", axis='y', n=28, rot=(0, 0, 180)); lathe([(0.0, 0.038), (0.003, 0.0)], (x, DASH - 0.044, dt - 0.012), "screen", axis='y', n=24, rot=(0, 0, 180))
+if g("dials", "screen") == "screen": box((0.26, 0.014, 0.15), (0.02, DASH - 0.058, dt - 0.035), "gloss", bev=0.006); box((0.24, 0.004, 0.13), (0.02, DASH - 0.066, dt - 0.035), "screen", bev=0.001)
 else: box((0.20, 0.012, 0.06), (0.02, DASH - 0.022, dt - 0.16), "gloss", bev=0.004)
 for x in (-0.62, -0.10, 0.14, 0.62):
     if abs(x) < wide - 0.08:
@@ -336,7 +366,21 @@ sy = min(REAR - 0.36, C2 - 0.02) if REAR is not None else SEAT - 0.45; bk = max(
 if sy > bk + 0.05: # the parcel shelf, its corners under the bodywork
     ws_ = min(dw(sy) * 2 - 0.08, dw(bk) * 2 - 0.16); hits = [BODY.tree.ray_cast(Vector((ws_ / 2 * k, y, 3)), Vector((0, 0, -1)))[0] for k in (1, 0.85, 0.6) for y in (bk - 0.02, bk + 0.04, bk + 0.12)]
     box((ws_, sy - bk + 0.07, 0.03), (0, (sy + bk + 0.03) / 2, min([zs(bk) - 0.015, zs(sy) - 0.015] + [q.z - 0.035 for q in hits if q]), ), "seat", bev=0.006)
-if not OPEN: box((0.22, 0.025, 0.06), (0, C1 + 0.02, top(C1) - 0.085), "plastic", bev=0.02, seg=4); box((0.20, 0.003, 0.048), (0, C1 + 0.006, top(C1) - 0.085), "bright", bev=0.001)
+def strap(P, w=.046): # a seat belt
+    for a, b in zip(P, P[1:]):
+        a, b = Vector(a), Vector(b); bm = bmesh.new(); n = (b - a).cross(Vector((0, 1, 0))).normalized() * .0015; y_ = Vector((0, w / 2, 0)); v = [bm.verts.new(p + i * y_ + j * n) for p in (a, b) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for f in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)): bm.faces.new([v[k] for k in f])
+        forge._done(bm, "under", "hull", (0, 0, 0), (0, 0, 0), True, 30)
+if not OPEN: # what every real roof has: sun visors, a lamp, handles to hold, and belts on the pillars
+    vx = min(.56, ws[2][0] - .02); lay(cover, [(.17, C1 - .035), (vx, C1 - .045), (vx - .01, C1 - .175), (.17, C1 - .175)], t=.016, off=-.052, m="lining", r=.025, bev=.007, seg=3); rod(cover.at(-.050)(.17, C1 - .045, 0), cover.at(-.050)(.13, C1 - .045, 0), .006, "plastic", n=8, mirror=True)
+    lay(cover, [(-.075, C1 - .20), (.075, C1 - .20), (.065, C1 - .33), (-.065, C1 - .33)], t=.022, off=-.044, m="cream", r=.02, mirror=False, bev=.008, seg=3); lay(cover, [(.010, C1 - .235), (.052, C1 - .235), (.050, C1 - .295), (.010, C1 - .295)], t=.006, off=-.058, m="plate", r=.008, bev=.002)
+    for y_ in ([SEAT + .02] if TWO else [SEAT + .06, REAR + .02]):
+        w_ = next((w for w in WIN if min(p[0] for p in w) < y_ - .1 and max(p[0] for p in w) > y_ + .1), None)
+        if w_:
+            pt_ = lambda y, d, k=.035: (lambda h: h[0] - h[1] * d)(cside.hit(y, wtop(w_, y) + k)); tube([pt_(y_ - .10, .030), pt_(y_ - .09, .070), pt_(y_ + .09, .070), pt_(y_ + .10, .030)], .0085, "lining", mirror=True, n=6, bend=.02)
+    ya_ = BP if not TWO else max(TUB + .06, SEAT - .42); za_ = (top(BP) - .20) if not TWO else zs(ya_) + .02; p_, n_ = cside.hit(ya_, max(za_, base(ya_) + .03)); a_ = p_ - n_ * .066; b_ = Vector((dw(ya_) - .080, ya_ + .02, FZ + .16))
+    strap([a_, b_]); box((.022, .060, .085), a_ + Vector((.012, 0, 0)), "plastic", bev=.009, seg=3, mirror=True); box((.012, .040, .062), a_.lerp(b_, .45) - Vector((.004, 0, 0)), "bright", bev=.004, mirror=True); [box((.030, .022, .11), (x + s * .235 * (1 if x < 0 else -1), SEAT - .12, FZ + .27), m, bev=.006) for x in (-.36, .36) for s, m in ((1, "plastic"),)]
+if not OPEN: box((0.22, 0.025, 0.06), (0, C1 + 0.02, top(C1) - 0.085), "gloss", bev=0.02, seg=4); box((0.20, 0.003, 0.048), (0, C1 + 0.006, top(C1) - 0.085), "bright", bev=0.001)
 else: box((0.22, 0.025, 0.06), (0, C1 + 0.06, top(C1) - 0.09), "plastic", bev=0.02, seg=4); [tube([(s * 0.36 - 0.13, SEAT - 0.46, zs(SEAT) - 0.05), (s * 0.36 - 0.13, SEAT - 0.44, zs(SEAT) + 0.13), (s * 0.36 + 0.13, SEAT - 0.44, zs(SEAT) + 0.13), (s * 0.36 + 0.13, SEAT - 0.46, zs(SEAT) - 0.05)], 0.018, "bright", bend=0.08) for s in (-1, 1)]
 # steering wheel
 def torus(R0, r, m, part, at, n=48):

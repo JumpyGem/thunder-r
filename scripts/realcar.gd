@@ -5,7 +5,7 @@ extends RefCounted
 
 ## eye: where the driver looks from (x is how far left). mud, dust, wear: how much of a life it has had.
 const S := {
-	"Ridgeback": {"file": "ridgeback", "low": 1.0, "eye": Vector3(0.41, 1.62, 0.0), "back": 0.91, "mud": 0.45, "dust": 0.30, "wear": 0.45, "tone": 0.62, "trim": Color("8b8780")},
+	"Ridgeback": {"file": "ridgeback", "low": 1.0, "eye": Vector3(0.41, 1.62, 0.0), "brow": 1.19, "back": 0.91, "mud": 0.45, "dust": 0.30, "wear": 0.45, "tone": 0.62, "trim": Color("8b8780")},
 	"Marlowe Estate": {"file": "marlowe_estate", "eye": Vector3(0.36, 1.31, 0.27), "back": 0.90, "dust": 0.16, "flake": 0.6, "trim": Color("6e655a")},
 	"Taxi": {"file": "taxi", "eye": Vector3(0.36, 1.31, 0.27), "back": 0.71, "dust": 0.18, "trim": Color("26282b")},
 	"Police car": {"file": "police_car", "eye": Vector3(0.36, 1.31, 0.27), "back": 0.71, "dust": 0.12, "trim": Color("1d1f22")},
@@ -28,6 +28,14 @@ const S := {
 	"Supply truck": {"file": "supply_truck", "truck": -0.66, "eye": Vector3(0.66, 2.33, -2.38), "mud": 0.40, "dust": 0.32, "wear": 0.45, "camo": 0.9, "trim": Color("4b4f42"), "caliper": Color("a52a1c")},
 	"City bus": {"file": "city_bus", "truck": -0.78, "eye": Vector3(0.78, 1.89, -3.63), "dust": 0.20, "trim": Color("274a86"), "paint2": Color("e8c21e"), "caliper": Color("c43325"), "dark": 0.30},
 	"Fire engine": {"file": "fire_engine", "truck": -0.62, "eye": Vector3(0.62, 2.25, -3.03), "dust": 0.10, "trim": Color("a4abb0"), "paint2": Color("dde01c"), "caliper": Color("b3221a")},
+	"Patrol 4x4": {"file": "patrol", "low": 1.0, "eye": Vector3(0.41, 1.62, 0.0), "brow": 1.19, "back": 0.91, "mud": 0.45, "dust": 0.34, "wear": 0.45, "camo": 0.9, "trim": Color("4b4f42")},
+	"Sandflea": {"file": "sandflea", "own": true, "eye": Vector3(0.33, 1.57, -0.03), "brow": 9.0, "mud": 0.30, "dust": 0.30, "wear": 0.12, "flake": 0.6, "trim": Color("26282b"), "paint2": Color("2b2f33"), "caliper": Color("b8301c")},
+	"Kestrel 600": {"file": "kestrel_600", "own": true, "legs": [Vector3(1.35, -2.15, 0.16), Vector3(1.35, -2.15, 0.16)], "eye": Vector3(0, 1.67, 0.12), "brow": 9.0, "dust": 0.10, "flake": 0.5, "trim": Color("9a9ea2"), "caliper": Color("c8331f")},
+	"Streak 1000": {"file": "streak_1000", "own": true, "legs": [Vector3(1.35, -2.15, 0.16), Vector3(1.35, -2.15, 0.16)], "eye": Vector3(0, 1.69, 0.12), "brow": 9.0, "dust": 0.05, "flake": 0.7, "trim": Color("9a9ea2"), "caliper": Color("d8331f")},
+	"Mudlark 250": {"file": "mudlark_250", "own": true, "legs": [Vector3(1.35, -2.15, 0.16), Vector3(1.35, -2.15, 0.16)], "eye": Vector3(0, 1.79, 0.04), "brow": 9.0, "mud": 0.40, "dust": 0.25, "wear": 0.20, "trim": Color("5c6064"), "caliper": Color("c8331f")},
+	"Outrider": {"file": "outrider", "own": true, "legs": [Vector3(1.42, -1.25, 0.16), Vector3(1.38, -1.75, 0.22)], "eye": Vector3(0, 1.53, 0.16), "brow": 9.0, "dust": 0.08, "flake": 0.6, "trim": Color("d8d2c4")},
+	"Dash 50": {"file": "dash_50", "own": true, "legs": [Vector3(1.42, -1.45, 0.06), Vector3(1.38, -1.9, 0.46)], "eye": Vector3(0, 1.63, 0.22), "brow": 9.0, "dust": 0.10, "trim": Color("5a3b28"), "paint2": Color("e6dcc4")},
+	"Trailhand quad": {"file": "trailhand_quad", "own": true, "legs": [Vector3(1.32, -1.75, 0.28), Vector3(1.32, -1.75, 0.34)], "eye": Vector3(0, 1.75, 0.04), "brow": 9.0, "mud": 0.45, "dust": 0.28, "wear": 0.25, "trim": Color("4a4d50"), "caliper": Color("b8301c")},
 	"Cielo Spyder": {"file": "cielo_spyder", "eye": Vector3(0.36, 1.07, 0.32), "dust": 0.06, "flake": 0.5, "trim": Color("8a5a38"), "paint2": Color("15181b")},
 }
 static var mats := {}
@@ -41,7 +49,7 @@ static func paint(m: String, col: Color, c2 := Color.BLACK) -> ShaderMaterial:
 	var s: Dictionary = S[m]; var r := ShaderMaterial.new(); r.shader = load("res://shaders/car.gdshader")
 	r.set_shader_parameter("noise", load("res://assets/world/tex/noise.webp")); var l := col.srgb_to_linear() * float(s.get("tone", 1.0)); l *= minf(1.0, 0.52 / maxf(maxf(l.r, l.g), maxf(l.b, 0.01))) # real white paint is not as bright as pure white, which glares in the sun
 	r.set_shader_parameter("paint", Color(l, 1.0).linear_to_srgb())
-	r.set_shader_parameter("brow", s.eye.y - 0.14)
+	r.set_shader_parameter("brow", s.get("brow", s.eye.y - 0.14))
 	if s.has("camo"): r.set_shader_parameter("camo", s.camo); r.set_shader_parameter("paint2", c2)
 	if s.has("truck"): r.set_shader_parameter("wheelx", s.truck)
 	if s.has("truck"): r.set_shader_parameter("tall", 1.6)
@@ -91,5 +99,5 @@ static func build(m: String, col: Color, c2 := Color.BLACK) -> Dictionary:
 
 static func eye(m: String, seat: int) -> Vector3:
 	var s: Dictionary = S[m]; var e: Vector3 = s.eye
-	if s.has("truck"): var p: Array = Milsmith.S[m].seats; return p[mini(seat, p.size() - 1)] + Vector3(0, 1.27, -0.08) # every seat has its own place in these
+	if s.has("truck") or s.has("own"): var p: Array = Milsmith.S[m].seats; return p[mini(seat, p.size() - 1)] + Vector3(0, 1.27, -0.08) # every seat has its own place in these
 	return Vector3(-e.x if seat % 2 == 0 else e.x, e.y, e.z + (s.get("back", 0.0) if seat > 1 else 0.0))
