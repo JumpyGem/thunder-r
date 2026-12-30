@@ -181,7 +181,7 @@ func _build(k: Vector3i) -> void:
 			var cx: Vector4 = ax if ix < N else a; var cz: Vector4 = az if iz < N else a
 			NN[z * M + x] = Vector3(-(cx.x - bx.x) / (q * (int(ix > 0) + int(ix < N))), 1.0, -(cz.x - bz.x) / (q * (int(iz > 0) + int(iz < N)))).normalized()
 			var ww := wt[i0]; U1[z * M + x] = Vector2(ww[0] * 0.9 + ww[4] * 0.5 if a.w < 0 else 0.0, clampf(ww[1] * 1.1 + (0.8 if a.x < 1.2 else 0.0), 0.0, 1.0))
-			U2[z * M + x] = Vector2(1.0 if a.y < 1.4 and a.z == W.R_DIRT else 0.0, 1.0 - smoothstep(0.6, 3.0, a.y) if a.z != W.R_DIRT else 0.0)
+			U2[z * M + x] = Vector2(1.0 if a.y < 1.4 and a.z == W.R_DIRT else 0.0, maxf(1.0 - smoothstep(0.6, 3.6, a.y) if a.z != W.R_DIRT else 0.0, (0.46 if W.sites[int(a.w)].type == "base" else 0.30) if a.w >= 0 else 0.0))
 			if not skirt: C[z * M + x] = W.color(o + Vector2(ix, iz) * q, a, maxf(absf(ax.x - a.x), absf(az.x - a.x)) / q, wt[i0])
 	for i in M: # the skirts take the colour of the edge
 		C[i] = C[clampi(i, 1, M - 2) + M]; C[(M - 1) * M + i] = C[(M - 2) * M + clampi(i, 1, M - 2)]

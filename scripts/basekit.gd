@@ -27,6 +27,10 @@ static func _tree(k: Kit, p: Vector3, rng: RandomNumberGenerator, street: bool) 
 	k.plants.append(k.xf * Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * h / 7.6 * (0.96 + 0.02 * g.r)), p))
 	var post := Kit.new(); post.xf = k.xf; post.cyl(p + Vector3(0, h * 0.28, 0), 0.2, h * 0.56, g, Vector3.UP, 7, 0.16, true); k.solid.append_array(post.solid)
 
+## Something you cannot walk or shoot through, not drawn.
+static func _stop(k: Kit, c: Vector3, s: Vector3) -> void:
+	var g := k.V.size(); k.box(c, s, Color.WHITE); k.V.resize(g); k.N.resize(g); k.C.resize(g); k.I.resize(g / 4 * 6)
+
 static func draw(k: Kit, t: String, f: int, rng: RandomNumberGenerator) -> void:
 	var camo: Color = D.FACTIONS[f].camo.lightened(0.12)
 	var c2: Color = D.FACTIONS[f].camo2.lightened(0.1)
@@ -45,9 +49,13 @@ static func draw(k: Kit, t: String, f: int, rng: RandomNumberGenerator) -> void:
 					if j == 1 and i == 2: continue
 					var c: Color = cs[rng.randi() % 5]
 					var p := Vector3(0.3 * j, 1.38 + j * 2.6, -2.9 + i * 2.9)
-					k.box(p, Vector3(12, 2.55, 2.4), c)
-					for q in 9: k.box(p + Vector3(-5.2 + q * 1.3, 0, 1.22), Vector3(0.12, 2.3, 0.05), c.darkened(0.2), false)
-					k.box(p + Vector3(6.02, 0, 0), Vector3(0.04, 2.3, 0.08), c.darkened(0.4), false)
+					var g := k.C.size(); k.box(p, Vector3(12, 2.55, 2.4), c)
+					for e in [-1, 1]: # ribbed sides, a frame, and doors with their locking bars
+						for q in 26: k.box(p + Vector3(-5.6 + q * 0.448, 0, e * 1.21), Vector3(0.2, 2.25, 0.07), c, false)
+						for y in [-1.2, 1.2]: k.box(p + Vector3(0, y, e * 1.22), Vector3(12.06, 0.16, 0.1), c.darkened(0.2), false)
+						for x in [-1, 1]: k.box(p + Vector3(x * 5.95, 0, e * 1.2), Vector3(0.18, 2.6, 0.14), c.darkened(0.2), false)
+					for z in [-0.85, -0.3, 0.3, 0.85]: k.cyl(p + Vector3(6.06, 0, z), 0.03, 2.35, Color("9aa0a3"), Vector3.UP, 6); k.box(p + Vector3(6.1, -0.25, z + 0.1), Vector3(0.03, 0.06, 0.3), Color("9aa0a3"), false)
+					k.box(p + Vector3(6.01, 0, 0), Vector3(0.05, 2.35, 0.03), Color("1d1e20"), false); Fort.metal(k, g)
 		"fuel":
 			pad.call(16, 11, con)
 			for z in [-2.6, 2.6]:
@@ -72,8 +80,17 @@ static func draw(k: Kit, t: String, f: int, rng: RandomNumberGenerator) -> void:
 			for i in 4:
 				var x := -9.0 + i * 6.0
 				for z in [-3.6, 3.6]:
-					k.taper(Vector3(x, 1.25, z), Vector3(4.6, 2.5, 5.6), Vector2(0.06, 1), camo if i % 2 else c2)
-					k.box(Vector3(x, 0.85, z + (2.82 if z > 0 else -2.82)), Vector3(1.1, 1.6, 0.05), Color("1d221c"), false)
+					var g := k.C.size(); var cl: Color = (camo if i % 2 else c2).lightened(0.18); var e := signf(z) # canvas walls, a pitched roof with a fly, flaps tied back
+					k.box(Vector3(x, 0.62, z), Vector3(4.3, 1.24, 5.4), cl); k.taper(Vector3(x, 1.95, z), Vector3(4.3, 1.42, 5.4), Vector2(0.05, 1), cl)
+					for s in [-1, 1]:
+						k.quad(Vector3(x + s * 2.45, 1.10, z - s * 2.85), Vector3(x + s * 0.02, 2.74, z - s * 2.85), Vector3(x + s * 0.02, 2.74, z + s * 2.85), Vector3(x + s * 2.45, 1.10, z + s * 2.85), cl.darkened(0.06))
+						k.quad(Vector3(x + s * 2.45, 1.08, z + s * 2.85), Vector3(x + s * 0.02, 2.70, z + s * 2.85), Vector3(x + s * 0.02, 2.70, z - s * 2.85), Vector3(x + s * 2.45, 1.08, z - s * 2.85), cl.darkened(0.4))
+						k.box(Vector3(x + s * 0.68, 0.95, z + e * 2.78), Vector3(0.22, 1.9, 0.12), cl.darkened(0.1), false)
+					for q in range(g, k.C.size()): k.C[q].a = 0.93
+					k.box(Vector3(x, 0.92, z + e * 2.72), Vector3(1.16, 1.84, 0.05), Color("14170f"), false)
+					for s in [-1, 1]:
+						for q in [-2.7, 0.0, 2.7]: # guy ropes and pegs
+							var a := Vector3(x + s * 2.42, 1.12, z + q); var b := Vector3(x + s * 2.95, 0.03, z + q); var m := k.xf; k.xf = m * Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) / 2); k.box(Vector3.ZERO, Vector3(0.018, a.distance_to(b), 0.018), Color("b9b29c"), false); k.xf = m; k.box(b + Vector3(0, 0.08, 0), Vector3(0.05, 0.22, 0.05), wood, false)
 			k.box(Vector3(0, 0.4, 0), Vector3(1.2, 0.8, 0.8), wood)
 		"court":
 			pad.call(28, 16, Color("7a4a3a"))
@@ -96,9 +113,8 @@ static func draw(k: Kit, t: String, f: int, rng: RandomNumberGenerator) -> void:
 			k.box(Vector3(0, 0.5, -11), Vector3(10, 1.0, 3), wood); k.box(Vector3(-5.8, 0.25, -11), Vector3(1.6, 0.5, 2), wood); k.box(Vector3(0, 1.6, -10.2), Vector3(0.8, 1.2, 0.5), c2)
 			for x in [-12, 12]: k.cyl(Vector3(x, 4, -11), 0.07, 8, met); k.box(Vector3(x + 1.0, 7.1, -11), Vector3(1.9, 1.3, 0.05), gold, false)
 		"bunker":
-			for r in 4:
-				k.box(Vector3(0, 0.2 + r * 0.38, -2.8), Vector3(7.0, 0.36, 0.7), sand.darkened(0.06 * (r % 2)))
-				for s in [-3.2, 3.2]: k.box(Vector3(s, 0.2 + r * 0.38, 0), Vector3(0.7, 0.36, 5), sand.darkened(0.06 * (r % 2)))
+			_stop(k, Vector3(0, 0.77, -2.8), Vector3(7.0, 1.5, 0.7)); Fort.sacks(k, Vector3(0, 0, -2.8), 0.0, 7.0, 8, rng)
+			for s in [-3.2, 3.2]: _stop(k, Vector3(s, 0.77, 0), Vector3(0.7, 1.5, 5)); Fort.sacks(k, Vector3(s, 0, 0), PI / 2, 5.0, 8, rng)
 			k.box(Vector3(0, 2.5, -0.6), Vector3(7.4, 0.2, 5), c2)
 			for x in [-3.2, 3.2]: k.box(Vector3(x, 2.0, -2.8), Vector3(0.2, 0.9, 0.2), wood)
 			k.box(Vector3(1, 0.4, 0.6), Vector3(1.4, 0.8, 0.8), camo)
@@ -133,7 +149,8 @@ static func draw(k: Kit, t: String, f: int, rng: RandomNumberGenerator) -> void:
 			for i in 9:
 				var p := Vector3(-4.4 + (i % 3) * 3.6, 0, -2.4 + (i / 3) * 2.4)
 				var n := rng.randi_range(1, 2)
-				for y in n: k.box(p + Vector3(0, 0.65 + y * 1.15, 0), Vector3(2.0, 1.1, 1.6), camo if (i + y) % 2 else Color("8b7a4c"))
+				k.box(p + Vector3(0, 0.12, 0), Vector3(2.1, 0.12, 1.7), wood, false)
+				for y in n: Fort._crate(k, p + Vector3(0, 0.18 + y * 1.13, 0), Vector3(2.0, 1.1, 1.6), camo if (i + y) % 2 else Color("8b7a4c"))
 		"monument":
 			pad.call(9, 9, Color("b5b1a4"))
 			k.box(Vector3(0, 0.4, 0), Vector3(4, 0.7, 4), Color("c9c5b8")); k.taper(Vector3(0, 3.4, 0), Vector3(1.6, 5.4, 1.6), Vector2(0.55, 0.55), Color("d8d4c8")); k.box(Vector3(0, 1.7, 0.72), Vector3(0.9, 0.9, 0.12), gold, false)
@@ -200,15 +217,15 @@ static func draw(k: Kit, t: String, f: int, rng: RandomNumberGenerator) -> void:
 			k.cyl(Vector3(-4.5, 0.3, 3.2), 1.3, 0.14, Color("c0392b"), Vector3.UP, 14, -1, true); k.cyl(Vector3(-4.5, 0.6, 3.2), 0.05, 1.1, met, Vector3.UP, 6)
 			k.box(Vector3(6.4, 0.6, 3), Vector3(3.4, 0.08, 0.3), Color("d9b23c")); k.box(Vector3(6.4, 0.3, 3), Vector3(0.3, 0.6, 0.4), Color("2f5da8"))
 			for z in [-5.9, 5.9]: k.box(Vector3(-5.5 if z > 0 else 0.0, 0.5, z), Vector3(7 if z > 0 else 18, 0.06, 0.06), Color("ece6d8")); k.box(Vector3(5.5, 0.5, z), Vector3(7, 0.06, 0.06), Color("ece6d8"))
-		"bin": k.box(Vector3(0, 0.55, 0), Vector3(0.65, 1.1, 0.65), c2); k.box(Vector3(0, 1.13, 0), Vector3(0.72, 0.08, 0.72), Color("2a2c2b"), false)
+		"bin": var g := k.C.size(); k.box(Vector3(0, 0.55, 0), Vector3(0.65, 1.1, 0.65), c2); k.box(Vector3(0, 1.13, 0), Vector3(0.72, 0.08, 0.72), Color("2a2c2b"), false); Fort.metal(k, g)
 		"bench":
 			k.box(Vector3(0, 0.45, 0.05), Vector3(1.8, 0.07, 0.45), wood); k.box(Vector3(0, 0.78, -0.2), Vector3(1.8, 0.4, 0.06), wood)
 			for x in [-0.7, 0.7]: k.box(Vector3(x, 0.22, 0), Vector3(0.08, 0.44, 0.45), Color("3b4043"), false)
 		"barrels":
 			var bc := [camo, Color("9c4a2f"), Color("3f5f78")]
-			for q in [Vector2(-.6, -.3), Vector2(.05, -.3), Vector2(.7, -.25), Vector2(-.25, .35), Vector2(.45, .35)]: var c: Color = bc[rng.randi() % 3]; k.cyl(Vector3(q.x, 0.45, q.y), 0.29, 0.9, c, Vector3.UP, 9, -1, true); k.cyl(Vector3(q.x, 0.45, q.y), 0.305, 0.06, c.darkened(0.25), Vector3.UP, 9)
+			for q in [Vector2(-.6, -.3), Vector2(.05, -.3), Vector2(.7, -.25), Vector2(-.25, .35), Vector2(.45, .35)]: var c: Color = bc[rng.randi() % 3]; Fort._barrel(k, Vector3(q.x, 0, q.y), c)
 		"crates":
-			for q in [Vector3(-.7, .45, -.4), Vector3(.35, .45, -.4), Vector3(-.65, .45, .5), Vector3(-.3, 1.35, -.35)]: k.box(q, Vector3(0.95, 0.88, 0.85), Color("6f6a45").lightened(rng.randf() * 0.12)); k.box(q, Vector3(0.98, 0.1, 0.88), Color("56522f"), false)
+			for q in [Vector3(-.7, .45, -.4), Vector3(.35, .45, -.4), Vector3(-.65, .45, .5), Vector3(-.3, 1.35, -.35)]: Fort._crate(k, q - Vector3(0, 0.44, 0), Vector3(0.95, 0.88, 0.85), Color("6f6a45").lightened(rng.randf() * 0.12))
 			k.box(Vector3(0.7, 0.25, 0.5), Vector3(0.9, 0.5, 0.5), camo)
 		"pallets": for i in 6: k.box(Vector3(0, 0.1 + i * 0.16, 0), Vector3(1.3, 0.09, 1.1), wood.lightened(0.08 * (i % 2)))
 		"tyres": for x in [-0.42, 0.42]: for i in (4 if x < 0 else 3): k.cyl(Vector3(x, 0.13 + i * 0.25, 0), 0.4, 0.23, Color("222425").lightened(0.04 * (i % 2)), Vector3.UP, 10, -1, true)
@@ -223,9 +240,11 @@ static func draw(k: Kit, t: String, f: int, rng: RandomNumberGenerator) -> void:
 				for z in [-0.42, 0.55]: k.cyl(Vector3(x, 0.34, z), 0.32, 0.05, Color("222425"), Vector3.RIGHT, 10)
 				k.box(Vector3(x, 0.6, 0.05), Vector3(0.05, 0.08, 0.8), [Color("b8433a"), Color("3f6f9a"), Color("4f7a3c")][i], false); k.box(Vector3(x, 0.9, -0.35), Vector3(0.45, 0.04, 0.05), Color("222425"), false); k.box(Vector3(x, 0.88, 0.4), Vector3(0.14, 0.06, 0.24), Color("222425"), false)
 		"bbq": k.box(Vector3(0, 0.85, 0), Vector3(0.9, 0.4, 0.55), Color("2a2c2b")); for x in [-0.35, 0.35]: k.box(Vector3(x, 0.33, 0), Vector3(0.06, 0.66, 0.45), met, false)
-		"genset": k.box(Vector3(0, 0.75, 0), Vector3(2.2, 1.3, 1.1), Color("b79a3a")); k.box(Vector3(0, 0.8, 0.56), Vector3(1.4, 0.7, 0.03), Color("2a2c2b"), false); k.cyl(Vector3(0.8, 1.7, 0), 0.07, 0.6, met)
-		"sandbags": for r in 3: k.box(Vector3(0, 0.18 + r * 0.34, 0), Vector3(3.3 - r * 0.25, 0.33, 0.85 - r * 0.12), sand.darkened(0.07 * (r % 2)))
-		"acunit": k.box(Vector3(0, 0.5, 0), Vector3(1.1, 0.9, 0.7), Color("c9ccc8")); k.cyl(Vector3(0, 0.5, 0.36), 0.32, 0.03, Color("3b4043"), Vector3.BACK, 10)
+		"genset": var g := k.C.size(); k.box(Vector3(0, 0.75, 0), Vector3(2.2, 1.3, 1.1), Color("b79a3a")); k.box(Vector3(0, 0.8, 0.56), Vector3(1.4, 0.7, 0.03), Color("2a2c2b"), false); k.cyl(Vector3(0.8, 1.7, 0), 0.07, 0.6, met); Fort.metal(k, g)
+		"sandbags":
+			Fort.sacks(k, Vector3.ZERO, 0.0, 3.4, 4, rng, 2); Fort.sacks(k, Vector3(0, 0.76, 0), 0.0, 2.8, 1, rng)
+			_stop(k, Vector3(0, 0.46, 0), Vector3(3.2, 0.92, 0.6)) # what stops you and bullets
+		"acunit": var g := k.C.size(); k.box(Vector3(0, 0.5, 0), Vector3(1.1, 0.9, 0.7), Color("c9ccc8")); k.cyl(Vector3(0, 0.5, 0.36), 0.32, 0.03, Color("3b4043"), Vector3.BACK, 10); Fort.metal(k, g)
 		"washing":
 			for x in [-1.6, 1.6]: k.box(Vector3(x, 0.95, 0), Vector3(0.08, 1.9, 0.08), met)
 			k.box(Vector3(0, 1.85, 0), Vector3(3.2, 0.02, 0.02), Color.WHITE, false)

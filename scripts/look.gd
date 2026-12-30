@@ -47,7 +47,7 @@ static func mat(n: String, p := {}, key := "") -> ShaderMaterial:
 
 ## Rain darkens the ground and fills puddles.
 static func set_wet(v: float) -> void:
-	for k in ["ground", "road", "wall"]: if mats.has(k): mats[k].set_shader_parameter("wet", v)
+	for k in ["ground", "road", "wall", "wallhouse", "wallroom", "wallfit"]: if mats.has(k): mats[k].set_shader_parameter("wet", v)
 
 static func sky_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/sky.gdshader")
@@ -75,7 +75,7 @@ static func zoomed(fov: float, s: Node) -> void:
 
 static func apply(vp: Viewport, s: Node) -> void:
 	start(); var q := quality; var e: Environment = s.env; var sun: DirectionalLight3D = s.sun
-	e.ssao_enabled = q > 0; e.ssil_enabled = q >= 2; e.ssr_enabled = q >= 2; e.volumetric_fog_enabled = q >= 2; e.glow_enabled = true
+	e.ssao_enabled = q > 0; e.ssil_enabled = q >= 2; e.sdfgi_enabled = q >= 2 and not plain(); e.ssr_enabled = q >= 2; e.volumetric_fog_enabled = q >= 2; e.glow_enabled = true
 	# Medium and High blend each frame with the ones before, which is cheap but smears leaves and clouds as you move. Ultra works every frame out by itself.
 	var crisp := q == 3 and not plain()
 	vp.msaa_3d = Viewport.MSAA_4X if crisp else (Viewport.MSAA_2X if q == 0 or plain() else Viewport.MSAA_DISABLED); vp.use_taa = q > 0 and not crisp and not plain(); vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if crisp else Viewport.SCREEN_SPACE_AA_DISABLED
@@ -85,5 +85,5 @@ static func apply(vp: Viewport, s: Node) -> void:
 	vp.mesh_lod_threshold = [3.0, 1.5, 1.0, 0.6][q]
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = [60.0, 140.0, 200.0, 320.0][q]
+	sun.directional_shadow_max_distance = [60.0, 140.0, 200.0, 320.0][q]; s.moon.directional_shadow_mode = sun.directional_shadow_mode; s.moon.directional_shadow_max_distance = [40.0, 90.0, 140.0, 200.0][q]
 	s.sky.set_shader_parameter("steps", [20, 32, 46, 56][q]); s.sky.set_shader_parameter("full", crisp)

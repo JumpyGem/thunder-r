@@ -21,6 +21,7 @@ window/stretch/aspect="expand"
 jolt_physics_3d/limits/max_bodies=40000
 common/physics_interpolation=false
 [rendering]
+limits/global_shader_variables/buffer_size=262144
 limits/opengl/max_lights_per_object=24
 limits/opengl/max_renderable_lights=64
 renderer/rendering_method="forward_plus"

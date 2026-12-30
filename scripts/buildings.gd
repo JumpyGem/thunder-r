@@ -34,7 +34,7 @@ static func get_kit(type: String, fac: int, variant := 0) -> Kit:
 	var s: Array = SIZE[type]
 	k.size = Vector2(s[0], s[1])
 	k.indoor = Kit.new()
-	_make(k, type, fac, variant)
+	_make(k, type, fac, variant); Fort.fit(k, type, fac)
 	cache_lock.lock()
 	if cache.has(key): k = cache[key] # the loading thread got there first
 	else: cache[key] = k
@@ -62,7 +62,7 @@ static func _shell(k: Kit, h: float, col: Color, fl: Color, front: Array, back :
 ## Storeys above the ground floor. They are for looks only: nobody can go up.
 static func _upper(k: Kit, y0: float, n: int, h: float, col: Color, roof: String, rcol: Color) -> void:
 	var w := k.size.x; var d := k.size.y; var top := y0 + n * h
-	k.box(Vector3(0, (y0 + top) / 2, 0), Vector3(w + 0.1, top - y0, d + 0.1), col)
+	k.box(Vector3(0, (y0 + top) / 2, 0), Vector3(w + 0.1, top - y0, d + 0.1), col); k.weather()
 	var trim := Color("e9e4d8"); var pane := Color("2f3f4a")
 	for fl in n:
 		var y := y0 + fl * h + h * 0.52

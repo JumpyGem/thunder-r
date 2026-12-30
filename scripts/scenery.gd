@@ -27,6 +27,7 @@ var wet := 0.0
 var cloudy := -1.0
 var sky_t := 1.0
 var was_in := false
+var fill: OmniLight3D   # what the bounced light misses in a closed room
 var doors: Array = []   # {node, pos, site}
 var lamps: Array = []
 var cut := {}   # a base with no power
@@ -49,13 +50,14 @@ func _ready() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.08; env.tonemap_white = 8.0
+	env.tonemap_exposure = 1.12; env.tonemap_white = 8.0
 	env.fog_enabled = true
 	env.fog_sky_affect = 0.0; env.fog_sun_scatter = 0.20; env.fog_aerial_perspective = 0.55
 	env.ssao_radius = 1.2; env.ssao_intensity = 2.7; env.ssil_intensity = 0.8; env.ssr_max_steps = 64; env.ssr_fade_in = 0.1
+	env.sdfgi_use_occlusion = true; env.sdfgi_min_cell_size = 0.2; env.sdfgi_cascades = 4; env.sdfgi_bounce_feedback = 0.4; env.sdfgi_energy = 1.35; get_tree().node_added.connect(_no_bounce)
 	env.glow_intensity = 0.55; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.6; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.volumetric_fog_density = 0.0025; env.volumetric_fog_albedo = Color(0.9, 0.92, 0.95); env.volumetric_fog_anisotropy = 0.6; env.volumetric_fog_length = 90.0; env.volumetric_fog_ambient_inject = 0.3; env.volumetric_fog_sky_affect = 0.0
-	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 0.96
+	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.02
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -69,7 +71,7 @@ func _ready() -> void:
 	moon = DirectionalLight3D.new()
 	moon.light_color = Color("9fb6e0")
 	moon.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
-	moon.rotation_degrees = Vector3(-50, 40, 0)
+	moon.rotation_degrees = Vector3(-50, 40, 0); moon.shadow_bias = 0.03; moon.shadow_normal_bias = 2.0; moon.shadow_blur = 1.6; moon.directional_shadow_split_1 = 0.06; moon.directional_shadow_split_2 = 0.18; moon.directional_shadow_split_3 = 0.45; moon.directional_shadow_blend_splits = true
 	add_child(moon)
 	water = MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -99,6 +101,10 @@ func _ready() -> void:
 	grass = Grass.new(); add_child(grass)
 	Look.apply(get_viewport(), self)
 
+## Light bounces off the land and the buildings. People, cars, guns and plants only receive it: they move or are too fine to count.
+func _no_bounce(n: Node) -> void:
+	if n is GeometryInstance3D and (n is MultiMeshInstance3D or not is_ancestor_of(n) and not get_parent().terrain.is_ancestor_of(n)): n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+
 ## hour 0..24, weather 0 clear, 1 cloudy, 2 rain, 3 storm, 4 fog
 var lamp_i := 0
 func set_sky(hour: float, weather: int, dt: float, indoors: bool) -> void:
@@ -106,6 +112,8 @@ func set_sky(hour: float, weather: int, dt: float, indoors: bool) -> void:
 	sky_t += dt; drift += Vector2(9.0, 4.0) * minf(dt, 0.1) * (1.0 + wet)
 	sky.set_shader_parameter("wind", drift); sky.set_shader_parameter("eye", Vector2(focus.x, focus.z)); sky.set_shader_parameter("tick", float(Engine.get_frames_drawn() % 64) if Look.quality in [1, 2] else 0.0)
 	rain.global_position = focus + Vector3(0, 13, 0); grass.focus = focus
+	if fill == null: fill = OmniLight3D.new(); fill.omni_range = 16.0; fill.omni_attenuation = 0.6; fill.light_specular = 0.0; fill.light_energy = 0.0; fill.light_color = Color(1.0, 0.93, 0.84); add_child(fill)
+	fill.light_energy = move_toward(fill.light_energy, (lerpf(0.10, 0.42, smoothstep(5.5, 8.0, hour) * smoothstep(20.0, 17.5, hour)) if indoors and env.sdfgi_enabled else 0.0), dt * 1.2); fill.visible = fill.light_energy > 0.0; fill.position = focus + Vector3(0, 0.5, 0)
 	if sky_t < 0.1 and flash <= 0.0 and indoors == was_in: return
 	dt = sky_t; sky_t = 0.0; was_in = indoors
 	var a := (hour - 6.0) / 12.0 * PI
@@ -118,7 +126,7 @@ func set_sky(hour: float, weather: int, dt: float, indoors: bool) -> void:
 	sun.light_color = Color(1.0, 0.895, 0.755).lerp(Color(1.0, 0.64, 0.38), dusk)
 	sun.visible = el > -0.03; sun.light_volumetric_fog_energy = lerpf(1.0, 0.35, dusk); env.fog_sun_scatter = lerpf(0.20, 0.08, dusk)
 	moon.light_energy = 0.42 * (1.0 - day) * (1.0 - wet * 0.6)
-	moon.visible = day < 0.9
+	moon.visible = day < 0.9; moon.shadow_enabled = not sun.visible # one of them casts shadows: moonlight stays out of closed rooms
 	if weather == 3 and randf() < dt * 0.09: flash = 1.0
 	flash = move_toward(flash, 0.0, dt * 4.0)
 	# the sky: colours are brightnesses of light, not paint
@@ -133,8 +141,8 @@ func set_sky(hour: float, weather: int, dt: float, indoors: bool) -> void:
 	env.ambient_light_color = Color(0.30, 0.38, 0.58); env.ambient_light_sky_contribution = lerpf(0.6, 1.0, day)
 	env.ambient_light_energy = (lerpf(0.34, 0.86, day) if day < 0.9 else 0.86 + dusk * 0.35) * (1.0 + wet * 0.35 * day) * (0.6 if indoors else 1.0) + flash
 	env.fog_light_color = Color(hor.x, hor.y, hor.z) if dull > 0 else Color.BLACK
-	env.fog_density = lerpf(0.00016, 0.00050, day * (1.0 - smoothstep(40.0, 700.0, focus.y))) + (0.0007 if weather == 2 else (0.0013 if weather == 3 else (0.011 if weather == 4 else 0.0))) * wet
-	env.volumetric_fog_density = 0.0042 + 0.004 * wet; env.volumetric_fog_ambient_inject = 0.3 * day
+	env.fog_density = lerpf(0.00016, 0.00068, day * (1.0 - smoothstep(40.0, 700.0, focus.y))) + (0.0007 if weather == 2 else (0.0013 if weather == 3 else (0.011 if weather == 4 else 0.0))) * wet
+	env.volumetric_fog_density = 0.0052 + 0.004 * wet; env.volumetric_fog_ambient_inject = 0.3 * day
 	Look.set_wet(1.0 if weather in [2, 3] and wet > 0.9 else wet * 0.6 if weather != 0 else wet); (water.material_override as ShaderMaterial).set_shader_parameter("rough_sea", 0.25 + wet * 0.7)
 	rain.emitting = weather in [2, 3] and not indoors
 	rain.visible = not indoors
@@ -207,8 +215,8 @@ func _stream() -> void:
 	for i in W.checkpoints.size():
 		var c: Dictionary = W.checkpoints[i]
 		var key := "cp%d" % i
-		if f.distance_to(c.pos) < 900 and not live.has(key): live[key] = _checkpoint(c)
-		elif f.distance_to(c.pos) > 1100 and live.has(key): live[key].queue_free(); live.erase(key)
+		if f.distance_to(c.pos) < 900 and not road_live.has(key) and not making.has(key): _start(key, _checkpoint.bind(c), Vector3(c.pos.x, c.h, c.pos.y))
+		elif f.distance_to(c.pos) > 1100: _drop(road_live, key)
 
 ## Works out a place on another thread. The plan returns a list of small steps, which pump() then carries out.
 func _start(key: Variant, plan: Callable, at: Vector3) -> void:
@@ -270,6 +278,12 @@ static func _pieces(k: Kit, cell: float) -> Array:
 		for j in 3: o.solid.append(k.solid[i + j])
 	if not k.plants.is_empty(): var o := Kit.new(); o.plants = k.plants; by["plants"] = o
 	return by.values()
+
+## A building or its furniture in plaster, brick and wood. Below the roof it stays dry.
+static func _dressed(k: Kit, roof: float) -> ArrayMesh:
+	var m := k.mesh()
+	if not k.V.is_empty(): m.surface_set_material(0, Look.mat("wall", {"roof": roof}, "fit" if roof < 0.0 else ("house" if roof < 100.0 else "room")))
+	return m
 
 func _mesh(k: Kit, parent: Node3D, collide := true, skin := "wall") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -376,7 +390,7 @@ func _lamp(root: Variant, p: Vector3, indoor: bool, rng := 9.0) -> void:
 	l.position = p
 	l.omni_range = rng
 	l.light_color = Color("ffe3b5")
-	l.light_energy = 1.1 if indoor else 2.2
+	l.light_energy = 1.7 if indoor else 2.2
 	if indoor: l.set_meta("indoor", true)
 	l.omni_attenuation = 1.0 if indoor else 0.7
 	l.visible = false
@@ -490,14 +504,17 @@ func _drift_park(k: Kit, root: Array) -> void:
 
 func _place(root: Node3D, s: Dictionary, b: Dictionary) -> void:
 	var bk := Buildings.get_kit(b.type, s.fac, b.v)
-	if not bk.has_meta("mesh"): bk.set_meta("mesh", bk.mesh()); bk.set_meta("shape", bk.shape())
+	if not bk.has_meta("mesh"): bk.set_meta("mesh", _dressed(bk, 2.55)); bk.set_meta("shape", bk.shape())
 	var n := StaticBody3D.new()
 	n.transform = Transform3D(Basis(Vector3.UP, b.rot), Vector3(b.lp.x, 0.12, b.lp.y))
 	var mi := MeshInstance3D.new()
 	mi.mesh = bk.get_meta("mesh")
 	n.set_meta("b", s.buildings.find(b)); n.add_child(mi)
+	if bk.fit != null:
+		if not bk.has_meta("omesh"): bk.set_meta("omesh", _dressed(bk.fit, -50.0))
+		var oi := MeshInstance3D.new(); oi.mesh = bk.get_meta("omesh"); oi.visibility_range_end = 240.0; n.add_child(oi)
 	if bk.indoor.V.size() > 0:
-		if not bk.has_meta("fmesh"): bk.set_meta("fmesh", bk.indoor.mesh())
+		if not bk.has_meta("fmesh"): bk.set_meta("fmesh", _dressed(bk.indoor, 1000.0))
 		var fi := MeshInstance3D.new()
 		fi.mesh = bk.get_meta("fmesh")
 		fi.visibility_range_end = 60.0
@@ -514,12 +531,17 @@ func _place(root: Node3D, s: Dictionary, b: Dictionary) -> void:
 		var d: Dictionary = bk.doors[0]
 		var sub: Vector3 = bk.get_meta("sub") if bk.has_meta("sub") else Vector3.ZERO
 		var leaf := MeshInstance3D.new()
-		var key := "door%.1f" % d.w
+		var iron: bool = Fort.NAMES.has(b.type); var key := "door%.1f%s" % [d.w, "i" if iron else ""]
 		if not door_mesh.has(key):
 			var dk := Kit.new()
 			dk.box(Vector3(d.w / 2, 1.06, 0), Vector3(d.w - 0.04, 2.1, 0.06), Color("5a4634"), false)
 			dk.box(Vector3(d.w - 0.14, 1.0, 0.05), Vector3(0.05, 0.05, 0.06), Color("d0c9b5"), false)
-			door_mesh[key] = dk.mesh()
+			if iron: # a steel door with a kick plate and a barred pane
+				dk = Kit.new(); Fort.bar(dk, Vector3(d.w / 2, 1.06, 0), Vector3(d.w - 0.04, 2.1, 0.06), Color("4c564a"))
+				for z in [-0.035, 0.035]:
+					Fort.bar(dk, Vector3(d.w / 2, 0.18, z), Vector3(d.w - 0.12, 0.28, 0.012), Color("7f8688")); Fort.bar(dk, Vector3(d.w / 2, 1.62, z), Vector3(0.36, 0.46, 0.012), Color("1b2226")); Fort.bar(dk, Vector3(d.w - 0.16, 1.02, z * 1.8), Vector3(0.05, 0.24, 0.05), Color("9aa0a3"))
+					for x in [-0.09, 0.0, 0.09]: Fort.bar(dk, Vector3(d.w / 2 + x, 1.62, z * 1.3), Vector3(0.016, 0.46, 0.012), Color("4c564a"))
+			door_mesh[key] = _dressed(dk, 1000.0)
 		leaf.mesh = door_mesh[key]
 		leaf.position = d.pos + sub; leaf.visibility_range_end = 120.0
 		n.add_child(leaf)
@@ -694,19 +716,21 @@ static func _many(root: Node3D, m: Mesh, buf: PackedFloat32Array, shadow: bool) 
 
 ## The air station and the airport: fence, runways, helipads, lamps, and for the airport its airliners.
 func _air_extra(s: Dictionary, k: Kit, root: Array, ops: Array) -> void:
-	var h: Vector2 = s.half; var q: int = s.q
+	var h: Vector2 = s.half; var q: int = s.q; var wire: Array = []
 	for side in 4:
 		var hor := side < 2; var L: float = h.x if hor else h.y; var at: float = (h.y if hor else h.x) * (1 if side % 2 else -1); var x := -L
 		while x < L:
 			var m := x + 5.0; var c := Vector3(m, 1.3, at) if hor else Vector3(at, 1.3, m); x += 10.0
 			if s.gates.any(func(g): return g.distance_to(Vector2(c.x, c.z)) < 12.0): continue
-			k.box(c, Vector3(10, 2.6, 0.12) if hor else Vector3(0.12, 2.6, 10), Color("5d655c")); k.box(c + Vector3(0, 1.45, 0), Vector3(10, 0.25, 0.4) if hor else Vector3(0.4, 0.25, 10), Color("8b9195"), false)
+			Fort.wall(k, Transform3D(Basis(Vector3.UP, 0.0 if hor else PI / 2), Vector3(c.x, 0, c.z))); wire.append(Transform3D(Basis(Vector3.UP, 0.0 if hor else PI / 2), Vector3(c.x, 3.12, c.z)))
+	_wire(root, ops, wire)
 	for g in s.gates:
 		var ax := Vector2(0, 1) if absf(g.x) > absf(g.y) - 1.0 and absf(absf(g.x) - h.x) < 1.0 else Vector2(1, 0)
 		for e in [-9.0, 9.0]:
 			var c := Vector3(g.x + ax.x * e, 2.0, g.y + ax.y * e)
-			k.box(c, Vector3(2.6, 4.0, 2.6), D.FACTIONS[s.fac].camo.lightened(0.15) if s.type == "airbase" else Color("e7ebee")); k.box(c + Vector3(0, 2.2, 0), Vector3(3.2, 0.3, 3.2), Color("3b4043") if s.type == "airbase" else Color("2367b0"))
+			if s.type != "airbase": k.box(c, Vector3(2.6, 4.0, 2.6), Color("e7ebee")); k.box(c + Vector3(0, 2.2, 0), Vector3(3.2, 0.3, 3.2), Color("2367b0"))
 			_flag(k, root, c + Vector3(0, 2, 0), s.fac, 5.0)
+		if s.type == "airbase": _gate(s, k, root, ops, g)
 		var tx: String = s.name.to_upper(); var gp: Vector2 = g
 		root[1].append(func():
 			var n := Node3D.new(); n.position = Vector3(gp.x, 6.6, gp.y); n.rotation.y = 0.0 if ax.x > 0 else PI / 2; root[0].add_child(n)
@@ -751,8 +775,34 @@ func _air_extra(s: Dictionary, k: Kit, root: Array, ops: Array) -> void:
 			if first: k.box(c + Vector3(0.5, 1.2, 0), Vector3(0.8, 0.8, 1.2), Color("e0b52e"))
 			else: for j in 3: k.box(c + Vector3(-0.6 + j * 0.6, 1.0, -0.2 + (j % 2) * 0.4), Vector3(0.5, 0.4 + 0.1 * j, 0.7), [Color("8c2f39"), Color("2f4f6f"), Color("3d5a3a")][(i + j) % 3], false)
 
+## Coils of wire on top of a wall, in lengths that are skipped when they are far off.
+func _wire(root: Array, ops: Array, at: Array) -> void:
+	var by := {}
+	for t in at:
+		var c := Vector2i(floori(t.origin.x / 60.0), floori(t.origin.z / 60.0))
+		if not by.has(c): by[c] = []
+		for x in [-2.5, 2.5]: by[c].append(t * Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)))
+	for c in by: ops.append(func(): var n := _many(root[0], Fort.coil(), Terrain.buffer(by[c]), false); n.visibility_range_end = 110.0)
+
+## A way into a base: pillars and folded gates, the guard post beside the road with its barrier up, and concrete blocks outside.
+func _gate(s: Dictionary, k: Kit, root: Array, ops: Array, g: Vector2) -> void:
+	var out := g.normalized(); var side := out.orthogonal(); var put := func(along: float, over: float) -> Vector3: var p := g + out * along + side * over; return Vector3(p.x, 0, p.y)
+	Fort.gate(k, Transform3D(Basis(Vector3.UP, atan2(out.x, out.y)), Vector3(g.x, 0, g.y)), s.fac)
+	if not s.gates.any(func(q): return q.distance_to(g) < 5.0): return # no road here
+	for e in [-1.0, 1.0]: _lamp(root, put.call(0.0, e * 7.2) + Vector3(0, 4.6, 0), false, 17.0)
+	for e in [1.0, -1.0]:
+		var p: Vector3 = put.call(-15.0, e * 14.2)
+		if s.buildings.any(func(b): return b.lp.distance_to(Vector2(p.x, p.z)) < 6.0 + Vector2(Buildings.SIZE[b.type][0], Buildings.SIZE[b.type][1]).length() / 2.0) or s.get("props", []).any(func(o): return o.lp.distance_to(Vector2(p.x, p.z)) < 5.0 + Vector2(BaseKit.F[o.k][0], BaseKit.F[o.k][1]).length() / 2.0): continue
+		var to: Vector2 = -side * e
+		k.box(p + Vector3(0, 0.03, 0), Vector3(8.0, 0.1, 8.0), Color("85867f"), false)
+		ops.append(func(): var n := Outpost.post(); n.position = p + Vector3(0, 0.05, 0); n.rotation.y = atan2(to.y, -to.x); root[0].add_child(n))
+		break
+	for e in [-1.0, 1.0]:
+		for i in 5: var p: Vector3 = put.call(4.0 + i * 1.75, e * (10.4 + (i % 2) * 0.12)); ops.append(func(): var b := Outpost.barrier(); b.position = p + Vector3(0, W.height(Vector2(s.c.x + p.x, s.c.y + p.z)) - s.h - 0.02, 0); b.rotation.y = atan2(-out.y, out.x) + 0.05 * sin(i * 2.3); root[0].add_child(b))
+
 func _base_extra(s: Dictionary, k: Kit, root: Array, ops: Array) -> void:
 	var h: Vector2 = s.half
+	var wire: Array = []
 	# perimeter fence with a gap at each gate
 	for side in 4:
 		var hor := side < 2
@@ -763,14 +813,13 @@ func _base_extra(s: Dictionary, k: Kit, root: Array, ops: Array) -> void:
 			var m := t + 5.0
 			if absf(m) > 12:
 				var c := Vector3(m, 1.3, at) if hor else Vector3(at, 1.3, m)
-				k.box(c, Vector3(10, 2.6, 0.12) if hor else Vector3(0.12, 2.6, 10), Color("5d655c"))
-				k.box(c + Vector3(0, 1.45, 0), Vector3(10, 0.25, 0.4) if hor else Vector3(0.4, 0.25, 10), Color("8b9195"), false)
+				Fort.wall(k, Transform3D(Basis(Vector3.UP, 0.0 if hor else PI / 2), Vector3(c.x, 0, c.z))); wire.append(Transform3D(Basis(Vector3.UP, 0.0 if hor else PI / 2), Vector3(c.x, 3.12, c.z)))
 			t += 10.0
 		for g in [-9.0, 9.0]:
 			var c := Vector3(g, 2.0, at) if hor else Vector3(at, 2.0, g)
-			k.box(c, Vector3(2.6, 4.0, 2.6), D.FACTIONS[s.fac].camo.lightened(0.15))
-			k.box(c + Vector3(0, 2.2, 0), Vector3(3.2, 0.3, 3.2), Color("3b4043"))
 			_flag(k, root, c + Vector3(0, 2, 0), s.fac, 5.0)
+		_gate(s, k, root, ops, Vector2(0, at) if hor else Vector2(at, 0))
+	_wire(root, ops, wire)
 	var q: int = s.q
 	var put := func(p: Vector2, y: float, sz: Vector3, col: Color, sol := false):
 		var part := "heli" if p.y == -110 else ("core" if p.y == 60 else "air")
@@ -1020,20 +1069,15 @@ func _parked(root: Node3D, t: Transform3D, model: String, far := 170.0) -> void:
 	b.size = Vector3(z.x if far < 200.0 else 2.6, 1.3 if far < 200.0 else 3.0, z.z); cs.shape = b; cs.position.y = 0.75; n.add_child(cs)
 	root.add_child(n)
 
-func _checkpoint(c: Dictionary) -> Node3D:
+func _checkpoint(at: Node3D, c: Dictionary) -> Array:
 	var root := Node3D.new()
-	root.position = Vector3(c.pos.x, c.h, c.pos.y)
 	root.rotation.y = -Vector2(c.dir).angle()
-	add_child(root)
 	var k := Kit.new()
 	for s in [-1, 1]:
 		var f: int = c.a if s < 0 else c.b
-		var col: Color = D.FACTIONS[f].camo.lightened(0.2)
-		k.box(Vector3(s * 14, 1.3, s * 9), Vector3(3.4, 2.8, 3.0), col); k.box(Vector3(s * 14, 2.85, s * 9), Vector3(4, 0.25, 3.6), Color("3b4043"))
-		k.box(Vector3(s * 14, 1.7, s * 7.48), Vector3(2.0, 0.9, 0.05), Color("9fc6d4"), false)
-		for i in 4: k.box(Vector3(s * (20 + i * 2.4), 0.45, -s * 7.6), Vector3(2.0, 0.9, 0.7), Color("a8a69c"))
-		k.cyl(Vector3(s * 14, 0.6, s * 6.4), 0.12, 1.2, Color("c0392b")); 
-		for i in 6: k.box(Vector3(s * 14, 1.05 + (i + 0.5) * 0.9, s * 6.4), Vector3(0.12, 0.9, 0.12), Color("c0392b") if i % 2 else Color.WHITE, false)
-		_flag(k, root, Vector3(s * 17, 0, s * 8), f)
-	_mesh(k, root)
-	return root
+		var post := Outpost.post(); post.position = Vector3(s * 14, 0.02, s * 12.2); post.rotation.y = -s * PI / 2; root.add_child(post)
+		for i in 6:
+			var b := Outpost.barrier(); b.position = Vector3(s * (19.0 + i * 1.75), -0.02, -s * (8.2 + (i % 2) * 0.12)); b.rotation.y = 0.05 * sin(i * 2.3); root.add_child(b)
+		k.box(Vector3(s * 14, -0.45, s * 12.2), Vector3(7.4, 0.88, 8.0), Color("8f938e").darkened(0.1), false)
+		_flag(k, root, Vector3(s * 21, 0, s * 9.5), f)
+	return [func(): _mesh(k, root); at.add_child(root)]
