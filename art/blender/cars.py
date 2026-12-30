@@ -151,12 +151,24 @@ under_ = lambda f: f.normal.z < -0.7 and all(v.co.z < base(min(max(v.co.y, Y0), 
 shell(CAB, 0, CAB2, CAB2, openings(0.026), drop=lambda f, m, d: under_(f) if m != "rubber" else min(d) > 0.012 or (OPEN and abs(f.normal.y) > 0.9))
 if "lining" not in mats: mat("lining", (.30, .29, .27), .9)
 if "cream" not in mats: mat("cream", (.6, .61, .6), .4)
-if not OPEN: shell(cabin(0.005), 0, "lining", "lining", openings(0.030), drop=lambda f, m, d: m == "rubber" or under_(f), flip=True) # close behind the outer skin, so that no sky shows between it and the lining
-LINE = cabin(0.024); shell(LINE, 0, "lining", "lining", openings(0.12), drop=lambda f, m, d: m == "rubber" or under_(f), flip=True)
+LOW3 = ("Vantiro GT", "Zenith", "Manta 427") # their pillars lie so flat that the trim has to reach further up into the roof
+post = lambda f: bool(WIN) and MODEL not in LOW3 and f.calc_center_median().y > C1 + g("header", 0.06) + .015 and max(abs(v.co.x) for v in f.verts) > ws[2][0] - .10 # beside the windscreen
+if not OPEN: shell(cabin(0.005), 0, "lining", "lining", openings(0.030), drop=lambda f, m, d: m == "rubber" or under_(f) or post(f), flip=True) # close behind the outer skin, so that no sky shows between it and the lining
+LINE = cabin(0.024); shell(LINE, 0, "lining", "lining", openings(0.12), drop=lambda f, m, d: m == "rubber" or under_(f) or post(f), flip=True) # the windscreen pillars get their own smooth trim below
+def unwrap(objs): # a side window's frame turns the corner at the front: cut off what lies over the windscreen
+    for o in objs:
+        bm = bmesh.new(); bm.from_mesh(o.data); bad = []
+        for f in bm.faces:
+            q = f.calc_center_median(); u, h = WS.flat(q); u -= WS.o[0]; h -= WS.o[1]; k = (h - ws[1][1]) / (ws[2][1] - ws[1][1])
+            if q.y > C1 - .02 and -.15 < k < 1.12 and abs(u) < ws[1][0] + (ws[2][0] - ws[1][0]) * k - .004: bad.append(f)
+        if bad: bmesh.ops.delete(bm, geom=bad, context="FACES"); bm.to_mesh(o.data)
+        bm.free()
 def pane(v, w, m, r=0.03, mir=True, trim="rubber"):
-    n0 = len(parts.get("hull", ())); lay(v, grow(w, 0.022 if mir else 0.018), [grow(w, -0.010 if mir else -0.004)], t=0.016, off=-0.036, m="lining", r=r + 0.02, mirror=mir, bev=0.005) # the moulding round the window indoors
+    n0 = len(parts.get("hull", ()))
+    lay(v, grow(w, 0.022 if mir else 0.018), [grow(w, -0.010 if mir else -0.004)], t=0.016, off=-0.036, m="lining", r=r + 0.02, mirror=mir, bev=0.005) # the moulding round the window indoors
     for o in parts["hull"][n0:]: o["inside"] = 1
     lay(v, grow(w, 0.007), [grow(w, -0.013)], t=0.012, off=0.001, m=trim, r=r, mirror=mir, bev=0.004); lay(v, grow(w, -0.002), t=0.004, off=-0.008, m=m, part="glass", r=r, mirror=mir, bev=0.001, step=0.10, seg=1)
+    if mir: unwrap(parts["hull"][n0:])
 for i, w in enumerate(WIN): pane(cside, w, "glass" if i == 0 else g("privacy", "glass"), trim=g("wintrim", "rubber"))
 pane(WS, ws, "glass", 0.05, False)
 if not OPEN and not g("norear"): pane(RS, rs, g("privacy", "glass"), 0.05, False)
@@ -175,18 +187,20 @@ if WIN and not OPEN:
     while ye > yf - 0.20 and wtop(w0, ye) - lo_(ye) < 0.15: ye -= 0.01
     if yf - ye > 0.03: # the sharp front corner of the window is a solid panel, which carries the mirror
         q = [(ye, lo_(ye) - .004, 0), (yf + .004, lo_(yf) - .004, 0), (yf + .004, wtop(w0, yf) + .004, 0)] + [(yf + (ye - yf) * i / 4, wtop(w0, yf + (ye - yf) * i / 4) + .006, 0) for i in range(1, 5)]
-        lay(cside, q, t=.010, off=-.001, m="plastic", r=0, step=.05); n0 = len(parts["hull"]); lay(cside, grow(q, .012), t=.010, off=-.048, m="plastic", r=0, step=.05)
+        lay(cside, q, t=.010, off=-.001, m="plastic", r=0, step=.05); n0 = len(parts["hull"]); lay(cside, grow(q, .012), t=.010, off=-.048, m="plastic", r=0, step=.05); unwrap(parts["hull"][n0:])
         for o in parts["hull"][n0:]: o["inside"] = 1
-    tp = [p for p in ([(yf + .01, wtop(w0, yf))] + [p[:2] for p in w0[:-5]]) if p[0] > C1 - .05]; tp.append((C1 - .06, wtop(w0, C1 - .06))); rows = [] # the trim down the windscreen pillar, from glass to glass
+    up_ = .13 if MODEL in LOW3 else 0.0; tp = [p for p in ([(yf + .01, wtop(w0, yf))] + [p[:2] for p in w0[:-5]]) if p[0] > C1 - .02 - up_]; tp.append((C1 - .03 - up_, wtop(w0, C1 - .03 - up_))); rows = [] # the trim down the windscreen pillar, from glass to glass
     def along(P, t):
         L_ = [math.dist(a, b) for a, b in zip(P, P[1:])]; d = t * sum(L_)
         for a, b, l in zip(P, P[1:], L_):
             if d <= l or b is P[-1]: k = min(1, d / max(l, 1e-6)); return (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
             d -= l
     for i in range(25):
-        t = i / 24; a, na = WS.hit(ws[1][0] + (ws[2][0] - ws[1][0]) * t - .030, ws[1][1] + (ws[2][1] + .03 - ws[1][1]) * t); u, v_ = along(tp, t); b, nb = cside.hit(u, v_ - .008)
-        rows.append([a - na * .020, a - na * .050, a.lerp(b, .3) - na.lerp(nb, .3).normalized() * .060, a.lerp(b, .7) - na.lerp(nb, .7).normalized() * .060, b - nb * .050, b - nb * .020])
-    for _ in range(3): rows = [rows[0]] + [[(p + q_ * 2 + r_) / 4 for p, q_, r_ in zip(rows[i - 1], rows[i], rows[i + 1])] for i in range(1, 24)] + [rows[-1]]
+        t = i / 24; a, na = WS.hit(ws[1][0] + (ws[2][0] - ws[1][0]) * t - .030, ws[1][1] + (ws[2][1] + .03 + up_ * .7 - ws[1][1]) * t); u, v_ = along(tp, t); b, nb = cside.hit(u, v_ - .008)
+        rows.append([a - na * .022, a - na * .042, a.lerp(b, .3) - na.lerp(nb, .3).normalized() * .050, a.lerp(b, .7) - na.lerp(nb, .7).normalized() * .050, b - nb * .042, b - nb * .022])
+    import numpy as np
+    ts = [i / 24 for i in range(25)]; te = [-.07 + 1.10 * i / 24 for i in range(25)]; fit = [[np.polyval(np.polyfit(ts, [r_[k][ax] for r_ in rows], 3), te if k < 3 else [min(t, 1.0) for t in te]) for ax in range(3)] for k in range(6)] # one clean curve for each edge
+    rows = [[Vector((fit[k][0][i], fit[k][1][i], fit[k][2][i])) for k in range(6)] for i in range(25)]
     strip(rows, "lining")
 if not TWO: # black middle pillar
     zt = top(BP) - 0.075; zl = base(BP) + 0.02; lay(cside, [(BP - 0.044, zl, 0), (BP + 0.044, zl, 0), (BP + 0.040, zt, 0), (BP - 0.040, zt, 0)], t=0.006, off=0.002, m="gloss", r=0.004)
@@ -377,7 +391,7 @@ if not OPEN: # what every real roof has: sun visors, a lamp, handles to hold, an
     for y_ in ([SEAT + .02] if TWO else [SEAT + .06, REAR + .02]):
         w_ = next((w for w in WIN if min(p[0] for p in w) < y_ - .1 and max(p[0] for p in w) > y_ + .1), None)
         if w_:
-            pt_ = lambda y, d, k=.035: (lambda h: h[0] - h[1] * d)(cside.hit(y, wtop(w_, y) + k)); tube([pt_(y_ - .10, .030), pt_(y_ - .09, .070), pt_(y_ + .09, .070), pt_(y_ + .10, .030)], .0085, "lining", mirror=True, n=6, bend=.02)
+            pt_ = lambda y, d, k=.035: (lambda h: h[0] - h[1] * d)(cside.hit(y, wtop(w_, y) + k)); tube([pt_(y_ - .10, .030), pt_(y_ - .09, .070), pt_(y_ + .09, .070), pt_(y_ + .10, .030)], .0085, "lining", mirror=y_ == REAR + .02 if not TWO else False, n=6, bend=.02) # none over the driver, as in real cars
     ya_ = BP if not TWO else max(TUB + .06, SEAT - .42); za_ = (top(BP) - .20) if not TWO else zs(ya_) + .02; p_, n_ = cside.hit(ya_, max(za_, base(ya_) + .03)); a_ = p_ - n_ * .066; b_ = Vector((dw(ya_) - .080, ya_ + .02, FZ + .16))
     strap([a_, b_]); box((.022, .060, .085), a_ + Vector((.012, 0, 0)), "plastic", bev=.009, seg=3, mirror=True); box((.012, .040, .062), a_.lerp(b_, .45) - Vector((.004, 0, 0)), "bright", bev=.004, mirror=True); [box((.030, .022, .11), (x + s * .235 * (1 if x < 0 else -1), SEAT - .12, FZ + .27), m, bev=.006) for x in (-.36, .36) for s, m in ((1, "plastic"),)]
 if not OPEN: box((0.22, 0.025, 0.06), (0, C1 + 0.02, top(C1) - 0.085), "gloss", bev=0.02, seg=4); box((0.20, 0.003, 0.048), (0, C1 + 0.006, top(C1) - 0.085), "bright", bev=0.001)

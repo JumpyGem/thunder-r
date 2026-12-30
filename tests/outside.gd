@@ -14,7 +14,8 @@ func _init() -> void:
 	var cam := Camera3D.new(); M.add_child(cam); cam.near = 0.03; var V = load("res://scripts/vehicle.gd"); var D = load("res://scripts/data.gd"); var PP = load("res://scripts/person.gd")
 	var sun: Vector3 = M.scenery.sun.global_basis.z; if dir.dot(Vector2(sun.x, sun.z)) < 0: dir = -dir # the sun shines on its face
 	for m in a.slice(1):
-		var c = V.new(); M.add_child(c); c.setup({"id": "show", "model": m, "fac": 0, "pos": Vector3(at.x, W.height(at), at.y), "yaw": atan2(-dir.x, -dir.y)}); var ps := []
+		var c = V.new(); M.add_child(c); c.setup({"id": "show", "model": m, "fac": 0, "pos": Vector3(at.x, W.height(at), at.y), "yaw": atan2(-dir.x, -dir.y)}); var ps := []; if OS.has_environment("MUCK"): c.muck = float(OS.get_environment("MUCK"))
+		if OS.has_environment("HURT"): c._dents(float(OS.get_environment("HURT")))
 		for s in mini(2, c.spec.seats): var p = PP.new(); M.add_child(p); p.setup("s%d" % s, 0, 0, 0, "", {"hat": "none", "style": ["fade", "long curly"][s], "body": ["man", "woman"][s], "gear": ["belt", "gloves"], "skin": ["a9714b", "8a5a3c"][s]}); p.ride = c; p.in_vehicle = "show"; p.ride_seat = s; p.anim = PP.DRIVE if s == 0 else PP.SIT; p.low = clampf((1.75 - c.eye(s).y) / 0.35, 0.0, 1.0); c.riders[s] = "s%d" % s; ps.append(p)
 		var L: float = c.spec.size.z
 		for i in 70: await process_frame; cam.make_current(); cam.global_position = c.global_position + Vector3(4, 2, 4); cam.look_at(c.global_position)
