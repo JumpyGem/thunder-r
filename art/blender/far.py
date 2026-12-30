@@ -61,6 +61,8 @@ for o in [x for x in bpy.context.scene.objects if x.type == 'MESH']:
         if plain.sum() > [9000, 1200][lv]: plain &= big > [0.25, 0.6][lv]
         keep &= ~plain
         if nm == "hull": bits = [slim(w, wt[keep & ~inside], W["hull"], ids[keep & ~inside], G), slim(w, wt[keep & inside], W["inside"], ids[keep & inside], G)]
+        elif nm[0] == "w" and nm[1:].isdigit() and (keep & (ids == 2)).sum() > 1500:   # a finely made wheel: the tyre gets a share of its own, or the brakes and spokes use it all up
+            tyre = keep & (ids == 2) & (c[:, 0, 3] > 0.5); rest = keep & ~tyre; bits = [slim(w, wt[tyre], [1100, 560][lv], ids[tyre], False), slim(w, wt[rest], [1300, 480][lv], ids[rest], True)]
         else: k2 = keep if keep.any() else np.ones(len(wt), bool); bits = [slim(w, wt[k2], W["glass"] if nm == "glass" else W["wheel"] if nm[0] == "w" and nm[1:].isdigit() else [350, 80][lv] if many else [6000, 900][lv] if nm == "tracks" else W["other"], ids[k2], G)]
         V, T, C, N = [], [], [], []; base = 0
         for i in np.nonzero(plain)[0]:

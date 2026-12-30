@@ -12,7 +12,7 @@ const TRACKS := [
 	{"name": "Border Trail", "road": 18, "laps": 1, "dirt": true, "from": 500.0, "len": 3600.0, "info": "Dirt, dips and bends. Bring something tough."},
 	{"name": "Long Road Sprint", "road": 10, "laps": 1, "from": 700.0, "len": 5200.0, "info": "Flat out down the main road, start to finish."}]
 const LEVEL := ["Easy", "Normal", "Hard"]
-const FAST_CARS := ["Hopper RS", "Cielo Spyder", "Brawler 70", "Vantiro GT", "Manta 427", "Corsa Nera S", "Toro Furia", "Zenith", "Streak 1000"]
+const FAST_CARS := ["Hopper RS", "Cielo Spyder", "Brawler 70", "Vantiro GT", "Manta 427", "Corsa Nera S", "Toro Furia", "Zenith", "Streak 1000", "Astore V12"]
 const ROUGH := ["Ridgeback", "Drover", "Sandflea", "Mudlark 250", "Trailhand quad"]
 const RIVALS := ["Jet Marlow", "Cricket Vale", "Dusty Rook", "Sable Quinn", "Pepper Lane"]
 const DRIFT_SITE := 16

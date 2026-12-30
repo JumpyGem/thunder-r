@@ -9,7 +9,7 @@ func _init() -> void:
 	var M = load("res://main.tscn").instantiate(); root.add_child(M); await process_frame
 	G.host_world(false); var P = M.player; M.ai.set_process(false); M.ai.cars.clear()
 	var part := int(OS.get_environment("PART")); var list = DD.VEHICLES.keys().filter(func(m): return DD.VEHICLES[m].price > 0)
-	check(list.size() == 28, "%d kinds on sale" % list.size())
+	check(list.size() == 29, "%d kinds on sale" % list.size())
 	var mine = list.filter(func(m): return list.find(m) % 3 == part)
 	var shop: Dictionary = W.nearest_point(["shop_cars"], W.at(W.sites[1].c, 1.0), 99999)
 	var r = W.roads[0]; var j := 25; var dir: Vector2 = (r.pts[j + 1] - r.pts[j]).normalized(); var s: Vector2 = r.pts[j] + dir.orthogonal() * -4.6
