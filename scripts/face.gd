@@ -80,7 +80,7 @@ static func head(lk: Dictionary) -> Node3D:
 ## A cap or a beret, in the head's own space (0 is the top of the head, forward is -z).
 static func hat(kind: String, col: Color, badge: Color) -> MeshInstance3D:
 	var key := "%s%s%s" % [kind, col, badge]
-	if parts.has(key): return parts[key].duplicate()
+	if parts.has(key): return parts[key].instantiate()
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(0); var N := 40; var rows := []
 	var ring := func(y: float, x: float, zf: float, zb: float, tilt: float, off := Vector3.ZERO) -> Array:
 		var r := []
@@ -107,7 +107,7 @@ static func hat(kind: String, col: Color, badge: Color) -> MeshInstance3D:
 	var bx := Vector3(-.034, -.030, -.137) if kind == "beret" else Vector3(0, -.028, -.1345); st.set_smooth_group(-1) # badge
 	for i in 6: var a := TAU * i / 6; var c := TAU * (i + 1) / 6; for q in [bx, bx + Vector3(cos(c) * .011, sin(c) * .014, .002), bx + Vector3(cos(a) * .011, sin(a) * .014, .002)]: st.set_color(badge.srgb_to_linear() / col.srgb_to_linear()); st.add_vertex(q)
 	st.index(); st.generate_normals(); var mi := MeshInstance3D.new(); mi.mesh = st.commit(); var m := StandardMaterial3D.new(); m.albedo_color = col; m.vertex_color_use_as_albedo = true; m.roughness = .92; m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.normal_enabled = true; m.normal_texture = _felt(); m.uv1_triplanar = true; m.uv1_scale = Vector3.ONE * 14; m.normal_scale = .5; mi.material_override = m; mi.visibility_range_end = 420.0; parts[key] = mi; return mi.duplicate()
+	m.normal_enabled = true; m.normal_texture = _felt(); m.uv1_triplanar = true; m.uv1_scale = Vector3.ONE * 14; m.normal_scale = .5; mi.material_override = m; mi.visibility_range_end = 420.0; var keep := PackedScene.new(); keep.pack(mi); parts[key] = keep; return mi
 
 static func _felt() -> Texture2D:
 	if not parts.has("felt"): var f := FastNoiseLite.new(); f.frequency = .12; var t := NoiseTexture2D.new(); t.width = 256; t.height = 256; t.seamless = true; t.as_normal_map = true; t.bump_strength = 3.0; t.noise = f; parts.felt = t
