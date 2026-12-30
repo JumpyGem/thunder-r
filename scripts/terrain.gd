@@ -52,9 +52,9 @@ static func _trees() -> void:
 			c.surface_set_material(q, Look.mat("card", {"tex": Look.pic("%s%d_col.png" % [e[1], q]), "nor": Look.pic("%s%d_nor.png" % [e[1], q]), "young": e[3][0], "old": e[3][1], "bark": Vector3(1.7, 1.75, 1.8) if e[1] == "birch" else Vector3(0.30, 0.31, 0.32)}, e[1] + str(q))); flat[e[1] + str(q)] = [a, c.surface_get_material(q)]
 		cards[e[0]] = c
 	var g := ArrayMesh.new(); var r2 := RandomNumberGenerator.new(); r2.seed = 9
-	for k in flat:
+	for k in ["pine0", "tallfir1", "oak0", "birch0"]: # one picture of each is enough from so far away
 		var a: Array = flat[k][0]; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in (1 if k.begins_with("birch") else 2):
+		for i in ({"pine0": 4, "tallfir1": 4, "oak0": 4, "birch0": 1}[k]):
 			var x := Transform3D(Basis(Vector3.UP, r2.randf() * TAU).scaled(Vector3.ONE * r2.randf_range(0.75, 1.1)), Vector3(r2.randf_range(-13, 13), 0, r2.randf_range(-13, 13)))
 			for j in a[Mesh.ARRAY_INDEX]: st.set_normal((x.basis * a[Mesh.ARRAY_NORMAL][j]).normalized()); var tn := (x.basis * Vector3(a[Mesh.ARRAY_TANGENT][j * 4], 0, a[Mesh.ARRAY_TANGENT][j * 4 + 2])).normalized(); st.set_tangent(Plane(tn, 1.0)); st.set_uv(a[Mesh.ARRAY_TEX_UV][j]); st.add_vertex(x * a[Mesh.ARRAY_VERTEX][j])
 		st.index(); st.commit(g); g.surface_set_material(g.get_surface_count() - 1, flat[k][1])

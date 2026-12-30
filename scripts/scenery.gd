@@ -701,6 +701,7 @@ const NEAR := [32.0, 56.0, 88.0, 130.0]
 const PATCH := 128.0 / 3.0 # trees are shown and hidden a patch at a time
 static func _plant(root: Node3D, t: int, buf: PackedFloat32Array, near: bool, grid := true) -> void:
 	if not near: _many(root, Terrain.cards.get(t, Terrain.tree_meshes[t]), buf, false); return
+	if grid and t in [2, 3, 4, 6]: _many(root, Terrain.tree_meshes[t], buf, true); return # few and simple: cheaper as one piece
 	var by := {}
 	for i in range(0, buf.size(), 12):
 		var c := Vector2i(floori(buf[i + 3] / PATCH), floori(buf[i + 11] / PATCH))
