@@ -71,13 +71,15 @@ func dress(root: Node, by: Dictionary) -> void:
 			if by.has(k): mi.set_surface_override_material(i, by[k])
 
 func _post() -> void:
-	var p: Node3D = load("res://assets/scene/made/guardpost.glb").instantiate(); add_child(p)
+	var p: Node3D = load("res://assets/scene/made/guardpost.glb").instantiate(); add_child(p); _solid(p); dress_post(p)
+	for e in [[Vector3(-0.02, 2.36, -2.62), 0.7, 4.0], [Vector3(-0.6, 2.22, -0.2), 1.1, 6.0]]: var l := OmniLight3D.new(); l.position = e[0]; l.light_color = Color(1.0, 0.70, 0.40); l.light_energy = e[1]; l.omni_range = e[2]; l.shadow_enabled = true; l.light_size = 0.05; add_child(l)
+
+## Paints a guard post. The main world uses it as well.
+func dress_post(p: Node3D) -> void:
 	var wall := sh("wall", {"noise": noise_t, "tint": Color(0.86, 0.86, 0.79)}); three(wall, "br", "red_brick_03"); three(wall, "pl", "cracked_concrete_wall")
 	var ins := std("cracked_concrete_wall", 0.4, Color(0.72, 0.78, 0.68))
-	_solid(p)
 	dress(p, {"wall": wall, "brick": std("red_brick_03", 0.55, Color(0.95, 0.82, 0.76)), "concrete": std("concrete_wall_008", 0.42, Color(0.72, 0.73, 0.72)), "tin": std("rusty_corrugated_iron", 0.4, Color(0.75, 0.72, 0.70), 0.35, 0.85, 0.4), "rust": std("rusty_metal_02", 0.9, Color(0.42, 0.40, 0.40), 0.45), "door": skin(Color(0.10, 0.14, 0.09), 0.5, 0.0, {"wear": 0.9, "dust": 0.25, "mud": 0.7, "mud_h": 0.55, "under": Color(0.20, 0.10, 0.06)}), "wood": std("weathered_planks", 0.7, Color(0.75, 0.68, 0.6)), "glass": glass(Color(0.10, 0.12, 0.12, 0.38), 0.10),
 		"sack": _sack(), "black": skin(Color(0.022, 0.022, 0.024), 0.6), "white": skin(Color(0.55, 0.54, 0.50), 0.55, 0.0, {"dust": 0.6, "wear": 0.7, "under": Color(0.22, 0.11, 0.07)}), "redpaint": skin(Color(0.45, 0.03, 0.022), 0.45, 0.0, {"wear": 0.7, "dust": 0.3}), "bulb": lamp(Color(1.0, 0.68, 0.36), 7.0), "steel": skin(Color(0.17, 0.175, 0.17), 0.5, 0.55, {"dust": 0.4, "wear": 0.6, "under": Color(0.22, 0.11, 0.06)}), "paper": std("weathered_planks", 0.2, Color(1.0, 0.92, 0.72)), "inside": ins})
-	for e in [[Vector3(-0.02, 2.36, -2.62), 0.7, 4.0], [Vector3(-0.6, 2.22, -0.2), 1.1, 6.0]]: var l := OmniLight3D.new(); l.position = e[0]; l.light_color = Color(1.0, 0.70, 0.40); l.light_energy = e[1]; l.omni_range = e[2]; l.shadow_enabled = true; l.light_size = 0.05; add_child(l)
 
 func _sack() -> StandardMaterial3D:
 	# woven cloth: threads over and under, drawn once

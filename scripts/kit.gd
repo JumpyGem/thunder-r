@@ -124,6 +124,11 @@ func wall(axis: int, a: float, b: float, at: float, h: float, col: Color, openin
 		cur = r
 	_wseg(axis, cur, b, at, y, y + h, col)
 
+## Marks the side of the last box that faces out: plaster cracks and stains there, and stays clean indoors.
+func weather(out := Vector3.ZERO) -> void:
+	for i in range(C.size() - 24, C.size()):
+		if out == Vector3.ZERO and absf(N[i].y) < 0.5 or N[i].dot(out) > 0.9: C[i].a = 0.96
+
 func _wrect(axis: int, l: float, r: float, at: float) -> Rect2:
 	return Rect2(l, at - T / 2, r - l, T) if axis == 0 else Rect2(at - T / 2, l, T, r - l)
 
@@ -134,6 +139,7 @@ func _wseg(axis: int, l: float, r: float, at: float, y0: float, y1: float, col: 
 	if axis == 1:
 		c = Vector3(at, c.y, (l + r) / 2); s = Vector3(t, s.y, r - l)
 	box(c, s, col, sol)
+	if sol and absf(absf(at) - (size.y if axis == 0 else size.x) / 2.0) < 0.02: weather((xf.basis * (Vector3(0, 0, signf(at)) if axis == 0 else Vector3(signf(at), 0, 0))))
 	if sol and y0 < 0.01: walls.append(_wrect(axis, l, r, at))
 
 func _glass(axis: int, l: float, r: float, at: float, y0: float, y1: float) -> void:

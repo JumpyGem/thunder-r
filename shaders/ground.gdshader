@@ -12,16 +12,17 @@ void lay(inout vec3 c, inout vec3 q, inout float ao, float w, vec2 p, float laye
 void fragment() {
 	vec2 p = wp.xz; vec2 dx = dFdx(p); vec2 dy = dFdy(p); float dist = length(VERTEX); vec3 N = normalize(wn);
 	float n1 = texture(noise, p * 0.0043).r; float n2 = texture(noise, p * 0.031).r; float n3 = texture(noise, p * 0.23).r; float e = (n2 - 0.5) * 0.7 + (n3 - 0.5) * 0.5;
-	vec3 tint = pow(COLOR.rgb, vec3(2.2)); tint = mix(vec3(dot(tint, vec3(0.3, 0.6, 0.1))), tint, 0.86 - UV.y * 0.2) * vec3(1.10, 0.98, 0.84) * mix(0.68, 0.60, smoothstep(0.0, 0.12, tint.g - tint.r)) * mix(1.0, 1.35, UV.y) * mix(0.70, 1.25, n1) * mix(0.88, 1.12, n2); tint = mix(tint, tint * vec3(1.28, 1.08, 0.72), smoothstep(0.45, 0.75, n1 * 0.5 + n2 * 0.5) * 0.4);
+	vec3 tint = pow(COLOR.rgb, vec3(2.2)); tint = mix(vec3(dot(tint, vec3(0.3, 0.6, 0.1))), tint, 0.86 - UV.y * 0.2) * vec3(1.10, 0.98, 0.84) * mix(0.68, 0.60, smoothstep(0.0, 0.12, tint.g - tint.r)) * mix(1.0, 1.35, UV.y) * mix(0.70, 1.25, n1) * mix(0.88, 1.12, n2); tint = mix(tint, tint * vec3(1.28, 1.08, 0.72), smoothstep(0.45, 0.75, n1 * 0.5 + n2 * 0.5) * 0.4); tint = mix(tint, vec3(dot(tint, vec3(0.33))) * vec3(1.04, 1.10, 0.72), 0.40 * (1.0 - UV.y));
 	float far = smoothstep(8.0, 70.0, dist); vec3 c = vec3(0.0); vec3 q = vec3(0.5, 0.5, 0.9); float ao = 1.0;
 	lay(c, q, ao, 1.0, p, 0.0, 0.34, 0.12, tint, far, dx, dy);
 	float leaf = smoothstep(0.40, 0.62, UV.x * 0.75 + e * 0.9); lay(c, q, ao, leaf, p, 1.0, 0.36, 0.55, tint, far, dx, dy);
 	float rough = smoothstep(0.66, 0.80, n2 * 0.5 + n1 * 0.5) * 0.75; lay(c, q, ao, rough, p, 7.0, 0.30, 0.35, tint, far, dx, dy);
+	float bare = smoothstep(0.60, 0.74, n1 * 0.62 + n2 * 0.38 + (n3 - 0.5) * 0.16) * 0.92 * (1.0 - UV.y); lay(c, q, ao, bare, p, 4.0, 0.42, 0.45, tint * vec3(0.86, 0.78, 0.70), far, dx, dy); // trodden, muddy earth
 	float sand = smoothstep(0.35, 0.65, UV.y + e * 0.5); lay(c, q, ao, sand, p, 2.0, 0.42, 0.25, tint, far, dx, dy);
 	float mud = smoothstep(0.35, 0.65, UV2.x + e * 0.7); lay(c, q, ao, mud, p, 4.0, 0.40, 0.35, tint * vec3(0.8, 0.78, 0.76), far, dx, dy);
 	float verge = smoothstep(0.35, 0.62, UV2.y + e * 0.9); lay(c, q, ao, verge, p, 4.0, 0.42, 0.45, tint * vec3(0.82, 0.80, 0.76), far, dx, dy);
 	float steep = smoothstep(0.80, 0.70, N.y + (n2 - 0.5) * 0.18) * (1.0 - verge); vec2 rp = vec2(p.x * 0.8 + p.y * 0.6, -wp.y * 1.15); lay(c, q, ao, steep, rp, 3.0, 0.11, 0.35, tint, smoothstep(10.0, 160.0, dist), dFdx(rp), dFdy(rp));
-	float low = texture(noise, p * 0.058 + 0.37).r * 0.62 + n2 * 0.38; float flat_ = smoothstep(0.97, 0.995, N.y); float pud = smoothstep(0.60, 0.645, low + (0.5 - ao) * 0.10) * flat_ * smoothstep(0.55, 1.0, wet) * max(max(mud, verge), 0.35) * (1.0 - sand * 0.8); float damp = wet * 0.75;
+	float low = texture(noise, p * 0.058 + 0.37).r * 0.62 + n2 * 0.38; float flat_ = smoothstep(0.97, 0.995, N.y); float pud = smoothstep(0.60, 0.645, low + (0.5 - ao) * 0.10) * flat_ * max(smoothstep(0.55, 1.0, wet), 0.62 * max(max(mud, verge), bare) * smoothstep(1.0, 0.0, UV.y)) * max(max(mud, verge), max(bare, 0.35)) * (1.0 - sand * 0.8); float damp = max(wet * 0.75, 0.55 * max(max(mud, verge), bare) * smoothstep(0.42, 0.60, low));
 	c *= mix(1.0, 0.55, damp); float ro = mix(q.z, q.z * 0.5, damp * 0.8); c = mix(c, c * 0.4, pud); ro = mix(ro, 0.04, pud);
 	vec2 b = (q.xy * 2.0 - 1.0) * mix(1.1, 0.25, smoothstep(6.0, 90.0, dist)) * (1.0 - pud); vec3 W = normalize(N + vec3(b.x, 0.0, -b.y)); NORMAL = normalize((VIEW_MATRIX * vec4(W, 0.0)).xyz);
 	c *= mix(1.0, 0.62, smoothstep(80.0, 700.0, dist));

@@ -224,7 +224,15 @@ static func draw(k: Kit, t: String, f: int, rng: RandomNumberGenerator) -> void:
 				k.box(Vector3(x, 0.6, 0.05), Vector3(0.05, 0.08, 0.8), [Color("b8433a"), Color("3f6f9a"), Color("4f7a3c")][i], false); k.box(Vector3(x, 0.9, -0.35), Vector3(0.45, 0.04, 0.05), Color("222425"), false); k.box(Vector3(x, 0.88, 0.4), Vector3(0.14, 0.06, 0.24), Color("222425"), false)
 		"bbq": k.box(Vector3(0, 0.85, 0), Vector3(0.9, 0.4, 0.55), Color("2a2c2b")); for x in [-0.35, 0.35]: k.box(Vector3(x, 0.33, 0), Vector3(0.06, 0.66, 0.45), met, false)
 		"genset": k.box(Vector3(0, 0.75, 0), Vector3(2.2, 1.3, 1.1), Color("b79a3a")); k.box(Vector3(0, 0.8, 0.56), Vector3(1.4, 0.7, 0.03), Color("2a2c2b"), false); k.cyl(Vector3(0.8, 1.7, 0), 0.07, 0.6, met)
-		"sandbags": for r in 3: k.box(Vector3(0, 0.18 + r * 0.34, 0), Vector3(3.3 - r * 0.25, 0.33, 0.85 - r * 0.12), sand.darkened(0.07 * (r % 2)))
+		"sandbags":
+			for r in 5: # filled sacks, laid like bricks, each a little out of line
+				var n := 6 - r % 2
+				for i in n: for z in ([-0.2, 0.2] if r < 3 else [0.0]):
+					var g := k.C.size(); var o := k.xf; k.xf = o * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.09, 0.09)), Vector3((i - (n - 1) / 2.0) * 0.55 + rng.randf_range(-0.03, 0.03), 0.10 + r * 0.185, z + rng.randf_range(-0.03, 0.03)))
+					var c := sand.darkened(rng.randf_range(0.0, 0.16)); k.taper(Vector3(0, -0.05, 0), Vector3(0.40, 0.10, 0.24), Vector2(1.42, 1.62), c, false); k.taper(Vector3(0, 0.05, 0), Vector3(0.57, 0.10, 0.39), Vector2(0.70, 0.60), c, false); k.xf = o
+					for q in range(g, k.C.size()): k.C[q].a = 0.93
+			var g0 := k.V.size(); k.box(Vector3(0, 0.46, 0), Vector3(3.2, 0.92, 0.6), sand) # what stops you and bullets
+			k.V.resize(g0); k.N.resize(g0); k.C.resize(g0); k.I.resize(g0 / 4 * 6)
 		"acunit": k.box(Vector3(0, 0.5, 0), Vector3(1.1, 0.9, 0.7), Color("c9ccc8")); k.cyl(Vector3(0, 0.5, 0.36), 0.32, 0.03, Color("3b4043"), Vector3.BACK, 10)
 		"washing":
 			for x in [-1.6, 1.6]: k.box(Vector3(x, 0.95, 0), Vector3(0.08, 1.9, 0.08), met)
