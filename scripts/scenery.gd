@@ -3,6 +3,7 @@ extends Node3D
 ## Streams bases, towns, road surfaces and checkpoints; runs the sky, sun and weather.
 
 var focus := Vector3.ZERO
+var deep := 0.0 # how far your eyes have got used to the shade of a wood
 var live := {}
 var road_chunks: Array = []
 var road_live := {}
@@ -77,7 +78,8 @@ func _ready() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(9600, 9600)
 	water.mesh = pm
-	water.material_override = Look.mat("water"); water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.material_override = Look.mat("water"); water.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; # or it mirrors the sand under it instead of the sky
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 	rain = CPUParticles3D.new()
 	rain.amount = 1800
@@ -141,9 +143,11 @@ func set_sky(hour: float, weather: int, dt: float, indoors: bool) -> void:
 	env.ambient_light_color = Color(0.30, 0.38, 0.58); env.ambient_light_sky_contribution = lerpf(0.6, 1.0, day)
 	env.ambient_light_energy = (lerpf(0.34, 0.86, day) if day < 0.9 else 0.86 + dusk * 0.35) * (1.0 + wet * 0.35 * day) * (0.6 if indoors else 1.0) + flash
 	env.fog_light_color = Color(hor.x, hor.y, hor.z) if dull > 0 else Color.BLACK
-	env.fog_density = lerpf(0.00016, 0.00068, day * (1.0 - smoothstep(40.0, 700.0, focus.y))) + (0.0007 if weather == 2 else (0.0013 if weather == 3 else (0.011 if weather == 4 else 0.0))) * wet
-	env.volumetric_fog_density = 0.0052 + 0.004 * wet; env.volumetric_fog_ambient_inject = 0.3 * day
+	env.fog_density = lerpf(0.00012, 0.00047, day * (1.0 - smoothstep(40.0, 700.0, focus.y))) + (0.0007 if weather == 2 else (0.0013 if weather == 3 else (0.011 if weather == 4 else 0.0))) * wet
+	env.volumetric_fog_density = (0.0042 + 0.004 * wet) * lerpf(1.0, 0.12, smoothstep(30.0, 220.0, focus.y)); env.volumetric_fog_ambient_inject = 0.3 * day
 	Look.set_wet(1.0 if weather in [2, 3] and wet > 0.9 else wet * 0.6 if weather != 0 else wet); (water.material_override as ShaderMaterial).set_shader_parameter("rough_sea", 0.25 + wet * 0.7)
+	var at := Vector2(focus.x, focus.z); deep = move_toward(deep, W.wood(at) * day if focus.y - W.height(at) < 12.0 and not indoors else 0.0, dt * 0.35); env.tonemap_exposure = lerpf(1.12, 1.62, deep)
+	RenderingServer.global_shader_parameter_set("cloud_patch", clampf(1.0 - wet * 1.3, 0.0, 1.0) * day)
 	rain.emitting = weather in [2, 3] and not indoors
 	rain.visible = not indoors
 	water.global_position = Vector3(snappedf(focus.x, 50), 0, snappedf(focus.z, 50))
@@ -291,7 +295,7 @@ func _mesh(k: Kit, parent: Node3D, collide := true, skin := "wall") -> MeshInsta
 		mi.mesh = k.mesh()
 		if not k.V.is_empty(): mi.mesh.surface_set_material(0, Look.mat(skin))
 	parent.add_child(mi)
-	if not k.plants.is_empty(): _plant(parent, 1, Terrain.buffer(k.plants), true)
+	if not k.plants.is_empty(): _plant(parent, 1, Terrain.buffer(k.plants), true, false)
 	if collide and k.solid.size() > 0:
 		var b := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
@@ -693,20 +697,26 @@ func _greenery(s: Dictionary, root: Node3D, ops: Array) -> void:
 	for i in range(0, posts.size(), 24): ops.append(Terrain.posts.bind(root, posts.slice(i, i + 24)))
 
 ## Trees near by are whole models; far off they are flat pictures. near: this ground may be walked on.
-const NEAR := [55.0, 85.0, 125.0, 190.0]
-static func _plant(root: Node3D, t: int, buf: PackedFloat32Array, near: bool) -> void:
+const NEAR := [32.0, 56.0, 88.0, 130.0]
+const PATCH := 128.0 / 3.0 # trees are shown and hidden a patch at a time
+static func _plant(root: Node3D, t: int, buf: PackedFloat32Array, near: bool, grid := true) -> void:
 	if not near: _many(root, Terrain.cards.get(t, Terrain.tree_meshes[t]), buf, false); return
+	if grid and t in [2, 3, 4, 6]: _many(root, Terrain.tree_meshes[t], buf, true); return # few and simple: cheaper as one piece
 	var by := {}
 	for i in range(0, buf.size(), 12):
-		var c := Vector2i(floori(buf[i + 3] / 64.0), floori(buf[i + 11] / 64.0))
+		var c := Vector2i(floori(buf[i + 3] / PATCH), floori(buf[i + 11] / PATCH))
 		if not by.has(c): by[c] = PackedFloat32Array()
 		by[c].append_array(buf.slice(i, i + 12))
-	var d: float = NEAR[Look.quality]
+	var d: float = NEAR[Look.quality]; var flat := Terrain.cards.has(t); var lo := INF; var hi := -INF
+	if flat and grid: # the flat trees are one piece, and card.gdshader leaves out the patches that stand here in full
+		for i in range(7, buf.size(), 12): lo = minf(lo, buf[i]); hi = maxf(hi, buf[i])
+		var f := _many(root, Terrain.cards[t], buf, Look.quality > 0); f.set_instance_shader_parameter("swap", Vector2(d, (lo + hi) * 0.5))
 	for c in by:
 		var n := _many(root, Terrain.tree_meshes[t], by[c], true)
-		if Terrain.cards.has(t):
-			n.visibility_range_end = d; n.visibility_range_end_margin = 3.0; var f := _many(root, Terrain.cards[t], by[c], false); f.visibility_range_begin = d; f.visibility_range_begin_margin = 3.0
-		elif t in [2, 5, 7]: n.visibility_range_end = d * 1.8; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if t == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if flat and not grid: n.visibility_range_end = d; n.visibility_range_end_margin = 3.0; var f := _many(root, Terrain.cards[t], by[c], Look.quality > 0); f.visibility_range_begin = d; f.visibility_range_begin_margin = 3.0
+		elif flat:
+			n.visibility_range_end = d; n.custom_aabb = AABB(Vector3(c.x * PATCH - 7.0, lo - 26.0, c.y * PATCH - 7.0), Vector3(PATCH + 14.0, hi - lo + 52.0, PATCH + 14.0))
+		elif t in [2, 5, 7, 10, 11]: n.visibility_range_end = d * (1.0 if t == 10 else 2.4); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if t in [2, 11] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 static func _many(root: Node3D, m: Mesh, buf: PackedFloat32Array, shadow: bool) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = buf.size() / 12; mm.buffer = buf

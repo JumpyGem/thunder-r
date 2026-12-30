@@ -28,7 +28,9 @@ func _ready() -> void:
 	shader_mat = Look.mat("ground")
 	if tree_meshes.is_empty(): _trees()
 
-const PLANTS := ["pine", "oak", "bush", "rock", "dead", "reeds", "spire", "heather"]
+const PLANTS := ["pine", "oak", "bush", "rock", "dead", "reeds", "spire", "heather", "tallfir", "birch", "fern", "sapling"]
+const GROVE := 12 # a handful of flat trees, for woods on the far hills
+const HARD := [0, 1, 3, 4, 6, 8, 9] # what stops you
 static var cards := {}    # flat pictures of the big trees for far away
 ## The plants are modelled by art/blender/trees.py.
 static func _trees() -> void:
@@ -39,23 +41,32 @@ static func _trees() -> void:
 		var m: ArrayMesh = got[n]
 		for i in m.get_surface_count(): m.surface_set_material(i, _bark_or_leaf(n, i))
 		tree_meshes.append(m)
-	for e in [[0, "pine", 10.8, TINT.needle], [1, "oak", 10.6, TINT.leaf]]:
+	var flat := {}
+	for e in [[0, "pine", 14.8, TINT.needle, 0.5], [1, "oak", 13.4, TINT.leaf, 1.0], [8, "tallfir", 18.8, TINT.needle, 0.5], [9, "birch", 14.0, TINT.birch, 0.5]]:
 		var c := ArrayMesh.new()
 		for q in 2:
-			var b := Basis(Vector3.UP, q * PI / 2 + 0.3 + PI / 2); var r: float = e[2] / 2.0; var a := []; a.resize(Mesh.ARRAY_MAX); var x := b.x; var nn := b.z
+			var b := Basis(Vector3.UP, q * PI / 2 + 0.3 + PI / 2); var r: float = e[2] / 2.0; var a := []; a.resize(Mesh.ARRAY_MAX); var x := b.x * float(e[4]); var nn := b.z
 			a[Mesh.ARRAY_VERTEX] = PackedVector3Array([-x * r + Vector3(0, e[2] - 0.05, 0), x * r + Vector3(0, e[2] - 0.05, 0), x * r - Vector3(0, 0.05, 0), -x * r - Vector3(0, 0.05, 0)]); a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
-			a[Mesh.ARRAY_NORMAL] = PackedVector3Array([nn, nn, nn, nn]); var tg := PackedFloat32Array(); for i in 4: tg.append_array([x.x, x.y, x.z, 1.0])
+			a[Mesh.ARRAY_NORMAL] = PackedVector3Array([nn, nn, nn, nn]); var tg := PackedFloat32Array(); for i in 4: tg.append_array([b.x.x, b.x.y, b.x.z, 1.0])
 			a[Mesh.ARRAY_TANGENT] = tg; a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3]); c.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-			c.surface_set_material(q, Look.mat("card", {"tex": Look.pic("%s%d_col.png" % [e[1], q]), "nor": Look.pic("%s%d_nor.png" % [e[1], q]), "young": e[3][0], "old": e[3][1]}, e[1] + str(q)))
+			c.surface_set_material(q, Look.mat("card", {"tex": Look.pic("%s%d_col.png" % [e[1], q]), "nor": Look.pic("%s%d_nor.png" % [e[1], q]), "young": e[3][0], "old": e[3][1], "bark": Vector3(1.7, 1.75, 1.8) if e[1] == "birch" else Vector3(0.30, 0.31, 0.32)}, e[1] + str(q))); flat[e[1] + str(q)] = [a, c.surface_get_material(q)]
 		cards[e[0]] = c
+	var g := ArrayMesh.new(); var r2 := RandomNumberGenerator.new(); r2.seed = 9
+	for k in ["pine0", "tallfir1", "oak0", "birch0"]: # one picture of each is enough from so far away
+		var a: Array = flat[k][0]; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in ({"pine0": 4, "tallfir1": 4, "oak0": 4, "birch0": 1}[k]):
+			var x := Transform3D(Basis(Vector3.UP, r2.randf() * TAU).scaled(Vector3.ONE * r2.randf_range(0.75, 1.1)), Vector3(r2.randf_range(-13, 13), 0, r2.randf_range(-13, 13)))
+			for j in a[Mesh.ARRAY_INDEX]: st.set_normal((x.basis * a[Mesh.ARRAY_NORMAL][j]).normalized()); var tn := (x.basis * Vector3(a[Mesh.ARRAY_TANGENT][j * 4], 0, a[Mesh.ARRAY_TANGENT][j * 4 + 2])).normalized(); st.set_tangent(Plane(tn, 1.0)); st.set_uv(a[Mesh.ARRAY_TEX_UV][j]); st.add_vertex(x * a[Mesh.ARRAY_VERTEX][j])
+		st.index(); st.commit(g); g.surface_set_material(g.get_surface_count() - 1, flat[k][1])
+	tree_meshes.append(g)
 
-const TINT := {"needle": [Vector3(0.95, 1.05, 0.85), Vector3(1.35, 1.30, 0.95)], "leaf": [Vector3(0.50, 0.60, 0.46), Vector3(0.82, 0.76, 0.42)]}
+const TINT := {"needle": [Vector3(0.95, 1.05, 0.85), Vector3(1.35, 1.30, 0.95)], "leaf": [Vector3(0.52, 0.62, 0.44), Vector3(0.86, 0.80, 0.42)], "birch": [Vector3(0.78, 0.86, 0.50), Vector3(1.20, 1.00, 0.42)], "fern": [Vector3(0.80, 0.92, 0.50), Vector3(1.25, 1.05, 0.52)]}
 static func _bark_or_leaf(n: String, i: int) -> Material:
 	if n in ["reeds", "heather"]: return Look.mat("blade")
 	if n in ["rock", "spire"]: return Look.mat("stone", {"tint": Vector3(1.1, 1.1, 1.1)}, "rock")
-	if i == 0: return Look.mat("stone", {"layer": Look.BARK, "mapped": true, "tint": Vector3(0.75, 0.78, 0.80)}, "bark")
-	var k := "needle" if n == "pine" else "leaf"
-	return Look.mat("leaf", {"tex": Look.pic(k + "_col.png"), "nor": Look.pic(k + "_nor.png"), "young": TINT[k][0], "old": TINT[k][1]}, k)
+	if i == 0 and n not in ["fern", "sapling"]: return Look.mat("stone", {"layer": Look.BARK, "mapped": true, "birch": n == "birch", "tint": Vector3.ONE if n == "birch" else Vector3(0.44, 0.47, 0.50)}, "birchbark" if n == "birch" else "bark")
+	var k := "needle" if n in ["pine", "tallfir", "fern", "sapling"] else "leaf"; var tn: String = n if TINT.has(n) else k
+	return Look.mat("leaf", {"tex": Look.pic(k + "_col.png"), "nor": Look.pic(k + "_nor.png"), "young": TINT[tn][0], "old": TINT[tn][1]}, tn)
 
 func _process(dt: float) -> void:
 	timer -= dt
@@ -152,6 +163,7 @@ func _split(x: int, z: int, s: float) -> void:
 			for i in 2: _split(x * 2 + i, z * 2 + j, s / 2)
 	else: want[k] = true
 
+const CANOPY := Color("27331f")
 func _build(k: Vector3i) -> void:
 	var s := float(k.z)
 	var o := Vector2(k.x * s, k.y * s)
@@ -180,9 +192,9 @@ func _build(k: Vector3i) -> void:
 			var bx: Vector4 = sm[i0 - 1] if ix > 0 else a; var bz: Vector4 = sm[i0 - M] if iz > 0 else a
 			var cx: Vector4 = ax if ix < N else a; var cz: Vector4 = az if iz < N else a
 			NN[z * M + x] = Vector3(-(cx.x - bx.x) / (q * (int(ix > 0) + int(ix < N))), 1.0, -(cz.x - bz.x) / (q * (int(iz > 0) + int(iz < N)))).normalized()
-			var ww := wt[i0]; U1[z * M + x] = Vector2(ww[0] * 0.9 + ww[4] * 0.5 if a.w < 0 else 0.0, clampf(ww[1] * 1.1 + (0.8 if a.x < 1.2 else 0.0), 0.0, 1.0))
+			var ww := wt[i0]; var wd: float = W.wood(o + Vector2(ix, iz) * q, ww); U1[z * M + x] = Vector2(wd * 0.95 + ww[0] * 0.18 if a.w < 0 else 0.0, clampf(ww[1] * 1.1 + (0.8 if a.x < 1.2 else 0.0), 0.0, 1.0))
 			U2[z * M + x] = Vector2(1.0 if a.y < 1.4 and a.z == W.R_DIRT else 0.0, maxf(1.0 - smoothstep(0.6, 3.6, a.y) if a.z != W.R_DIRT else 0.0, (0.46 if W.sites[int(a.w)].type == "base" else 0.30) if a.w >= 0 else 0.0))
-			if not skirt: C[z * M + x] = W.color(o + Vector2(ix, iz) * q, a, maxf(absf(ax.x - a.x), absf(az.x - a.x)) / q, wt[i0])
+			if not skirt: C[z * M + x] = W.color(o + Vector2(ix, iz) * q, a, maxf(absf(ax.x - a.x), absf(az.x - a.x)) / q, wt[i0], wd); if s > 512.0 and a.w < 0: C[z * M + x] = C[z * M + x].lerp(CANOPY, wd * 0.6)
 	for i in M: # the skirts take the colour of the edge
 		C[i] = C[clampi(i, 1, M - 2) + M]; C[(M - 1) * M + i] = C[(M - 2) * M + clampi(i, 1, M - 2)]
 		C[i * M] = C[clampi(i, 1, M - 2) * M + 1]; C[i * M + M - 1] = C[clampi(i, 1, M - 2) * M + M - 2]
@@ -198,56 +210,72 @@ func _build(k: Vector3i) -> void:
 				faces.append(fs)
 	var trees := []
 	var stand: Array = []
-	if s <= 512.0:
+	if true:
 		var l := _scatter(o, s)
 		for t in l.size():
 			trees.append(buffer(l[t]))
-			if s == LEAF and t in [0, 1, 3, 4, 6]:
+			if s == LEAF and t in HARD:
 				for x in l[t]:
 					var sc: float = x.basis.x.length()
-					stand.append([x.origin + Vector3(0, (2.5 if t != 3 else 0.2) * sc, 0), (0.3 if t in [0, 1, 4] else 0.8) * sc, (5.0 if t != 3 else 2.0) * sc])
+					stand.append([x.origin + Vector3(0, (2.5 if t != 3 else 0.2) * sc, 0), (0.8 if t in [3, 6] else (0.14 if t == 9 else 0.3)) * sc, (5.0 if t != 3 else 2.0) * sc])
 	lock.lock()
 	done.append({"k": k, "V": V, "C": C, "N": NN, "U1": U1, "U2": U2, "I": tris, "f": faces, "t": trees, "p": stand})
 	lock.unlock()
 
 func _scatter(o: Vector2, s: float) -> Array:
-	var out: Array = [[], [], [], [], [], [], [], []]
-	var n := int(s / LEAF)
+	var out: Array = []; out.resize(PLANTS.size() + 1)
+	for i in out.size(): out[i] = []
+	var n := int(s / LEAF); var far := s > 512.0
 	for cz in n:
 		for cx in n:
 			var co := o + Vector2(cx, cz) * LEAF
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash(Vector2i(co))
 			var w := W.weights(co + Vector2(64, 64))
-			var count := int(w[0] * 150 + w[1] * 26 + w[2] * 42 + w[3] * 85 + w[4] * 125)
-			if s > 256.0: count = int(count * 0.55)
+			if w[1] > 0.95 and s > 256.0: continue
+			var count := int(540 * (1.0 - w[1]) + w[1] * 30)
+			if far: count = 11 if s < ROOT else 8
+			elif s > 128.0: count = int(count * (0.75 if s < 512.0 else 0.42)) # the first ones stay where they were
 			for i in count:
 				var p := co + Vector2(rng.randf(), rng.randf()) * LEAF
-				var pick := rng.randf()
-				var sz := rng.randf_range(0.75, 1.45)
-				var rot := rng.randf() * TAU
-				var fr := rng.randf()
-				var acc := 0.0
-				var f := 0
+				var pick := rng.randf(); var sz := rng.randf(); var rot := rng.randf() * TAU; var fr := rng.randf(); var chance := rng.randf()
+				var acc := 0.0; var f := 0
 				for j in 5:
 					acc += w[j]
 					if fr <= acc: f = j; break
-				if W.n2.get_noise_2dv(p * 0.6) < -0.18 and f != 1: continue
+				var wd: float = W.wood(p, w)
+				if far:
+					if chance > wd: continue
+				elif f != 1 and chance > lerpf([0.042, 1.0, 0.09, 0.06, 0.075][f], 1.0, wd): continue
 				var sp := W.sample(p)
-				if sp.w >= 0 or sp.y < 3.5: continue
-				var t := 0
-				match f:
-					0: t = 0 if pick < 0.42 else (1 if pick < 0.8 else (2 if pick < 0.95 else 3))
-					1: t = 6 if pick < 0.12 else (3 if pick < 0.6 else 2)
-					2: t = 7 if pick < 0.7 else (3 if pick < 0.9 else 2)
-					3: t = 1 if pick < 0.35 else (2 if pick < 0.55 else 5)
-					4: t = 0 if pick < 0.6 else (4 if pick < 0.8 else 5)
+				if sp.w >= 0 or sp.y < (6.5 if wd > 0.3 else 3.5): continue
+				var deep := wd > 0.55; var t := 0
 				if sp.x < 0.6:
-					if sp.x < -1.2 or f == 0: continue
+					if sp.x < -1.2 or f == 0 or far: continue
 					t = 5
-				if s > 256.0 and t in [2, 5, 7]: continue
-				out[t].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * sz), Vector3(p.x - o.x, sp.x - 0.15, p.y - o.y)))
+				elif far: t = GROVE
+				else:
+					match f:
+						0: t = (8 if pick < 0.42 else (0 if pick < 0.68 else (9 if pick < 0.80 else (1 if pick < 0.88 else (11 if pick < 0.96 else 4))))) if deep else (1 if pick < 0.30 else (9 if pick < 0.45 else (0 if pick < 0.58 else (2 if pick < 0.84 else (11 if pick < 0.93 else 3)))))
+						1: t = 6 if pick < 0.12 else (3 if pick < 0.6 else 2)
+						2: t = (0 if pick < 0.5 else (9 if pick < 0.75 else 11)) if deep else (7 if pick < 0.7 else (3 if pick < 0.9 else 2))
+						3: t = (1 if pick < 0.42 else (9 if pick < 0.80 else 2)) if deep else (1 if pick < 0.28 else (9 if pick < 0.42 else (2 if pick < 0.75 else 5)))
+						4: t = (8 if pick < 0.45 else (0 if pick < 0.75 else (4 if pick < 0.87 else 11))) if deep else (0 if pick < 0.30 else (4 if pick < 0.55 else (5 if pick < 0.8 else 2)))
+				if s > 256.0 and t in [2, 5, 7, 11]: continue
+				if t in [0, 8] and _near_site(p): t = 11 # nothing tall at the end of a runway
+				sz = lerpf(0.66, 1.12, sz) if t in [0, 1, 8, 9] else (lerpf(0.6, 1.5, sz) if t == 11 else lerpf(0.75, 1.45, sz))
+				out[t].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * sz), Vector3(p.x - o.x, sp.x - (1.5 if far else 0.15), p.y - o.y)))
+			if s == LEAF and w[0] + w[3] + w[4] > 0.4: # ferns on the floor of the wood
+				for i in 1100:
+					var p := co + Vector2(rng.randf(), rng.randf()) * LEAF; var sz := rng.randf_range(0.6, 1.25); var rot := rng.randf() * TAU; var chance := rng.randf()
+					if chance > W.wood(p, w) or W.n2.get_noise_2dv(p * 4.0) < -0.22: continue
+					var sp := W.sample(p); if sp.w >= 0 or sp.y < 3.0 or sp.x < 0.8: continue
+					out[10].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * sz), Vector3(p.x - o.x, sp.x - 0.04, p.y - o.y)))
 	return out
+
+static func _near_site(p: Vector2) -> bool:
+	var c: Variant = W.cells.get(Vector2i((p / W.CELL).floor()))
+	return c != null and Array(c.s).any(func(i): return W.sites[i].type in ["base", "airbase", "airport"])
 
 ## The layout MultiMesh wants: twelve numbers for each tree.
 static func buffer(l: Array) -> PackedFloat32Array:

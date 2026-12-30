@@ -64,6 +64,19 @@ func raw(p: Vector2, w := PackedFloat32Array()) -> float:
 	if w[4] > 0.01: h += w[4] * (6.0 + a * 14.0 + b * 9.0)
 	return h
 
+## The hills as they are seen and walked on. raw() also plans the roads, so its shape must never change; the desert's sharp steps are worn down here.
+func land(p: Vector2, w := PackedFloat32Array()) -> float:
+	if w.is_empty(): w = weights(p)
+	var h := raw(p, w)
+	if w[1] > 0.01: var x := n2.get_noise_2dv(p) * 6.0; h += w[1] * 2.2 * (x - 0.22 * sin(TAU * x) / TAU - roundf(x))
+	return h
+
+## How thick the woods are here: 0 open country, 1 deep in a wood.
+func wood(p: Vector2, w := PackedFloat32Array()) -> float:
+	if w.is_empty(): w = weights(p)
+	if w[1] > 0.6: return 0.0
+	return smoothstep(-0.02, 0.07, n2.get_noise_2dv(p * 0.42 + Vector2(3000, -1700)) + w[0] * 0.07 - w[1] - w[2] * 0.22 - w[3] * 0.05 + w[4] * 0.06)
+
 ## Hills are cut back below the path aircraft take on to the newer runways.
 func _way_in(p: Vector2, h: float) -> float:
 	if sites.size() < 19: return h
@@ -74,7 +87,7 @@ func _way_in(p: Vector2, h: float) -> float:
 
 ## x height, y distance outside the nearest road edge, z road kind, w site index (or -1)
 func sample(p: Vector2, wt := PackedFloat32Array()) -> Vector4:
-	var h := raw(p, wt)
+	var h := land(p, wt)
 	if p.distance_squared_to(STATION) < 4.8e6 or p.distance_squared_to(AIRPORT) < 4.8e6: h = _way_in(p, h)
 	var rd := 999.0
 	var kind := -1
@@ -121,14 +134,19 @@ func at(p: Vector2, up := 0.0) -> Vector3: return Vector3(p.x, height(p) + up, p
 
 const LAND: Array[Color] = [Color("4e6b35"), Color("c2a068"), Color("8c9450"), Color("5d8544"), Color("46503a")]
 const HEATH := Color("7d6480"); const CLIFF := Color("a8734a"); const STONE := Color("77756c"); const SHORE := Color("8a7d5a")
+const STRAW := Color("8f8650"); const LUSH := Color("48682c"); const FLOOR := Color("37422a")
 const YARD := Color("6f7a4c"); const SAND := Color("b59a68"); const MUD := Color("7b6245"); const TAR := Color("55564f")
-func color(p: Vector2, s: Vector4, slope: float, w := PackedFloat32Array()) -> Color:
+func color(p: Vector2, s: Vector4, slope: float, w := PackedFloat32Array(), wd := -1.0) -> Color:
 	if s.y < 1.4: return MUD if s.z == R_DIRT else TAR
 	if w.is_empty(): w = weights(p)
 	var c := Color(0, 0, 0)
 	for i in 5: c += LAND[i] * w[i]
 	var v := n2.get_noise_2dv(p * 6.0)
 	c = c.lightened(clampf(v * 0.14, 0, 0.2)) if v > 0 else c.darkened(clampf(-v * 0.2, 0, 0.25))
+	var green := w[0] + w[3]
+	if green > 0.05: # sun-dried slopes and lush hollows
+		var m := n2.get_noise_2dv(p * 0.55 + Vector2(-2100, 400)); c = c.lerp(STRAW, clampf(m * 1.7, 0.0, 0.42) * green) if m > 0 else c.lerp(LUSH, clampf(-m * 1.4, 0.0, 0.35) * green)
+	c = c.lerp(FLOOR, (wood(p, w) if wd < 0.0 else wd) * 0.42)
 	if w[2] > 0.5 and n2.get_noise_2dv(p * 2.0 + Vector2(900, 0)) > 0.25: c = c.lerp(HEATH, 0.45)
 	if slope > 0.55: c = c.lerp(CLIFF * w[1] + STONE * (1.0 - w[1]), clampf((slope - 0.55) * 3.0, 0, 1))
 	if s.x < 1.2: c = c.lerp(SHORE, 0.7)
