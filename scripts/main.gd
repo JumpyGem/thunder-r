@@ -126,6 +126,7 @@ func _joined() -> void:
 	hud.entered()
 
 func _left(why: String) -> void:
+	G.codes.stop()
 	if not in_world: hud.menu_error(why); return
 	in_world = false
 	hud.menu_error(why)

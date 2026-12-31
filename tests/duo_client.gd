@@ -14,7 +14,12 @@ func _init() -> void:
 	M = load("res://main.tscn").instantiate(); root.add_child(M); await process_frame
 	G.toast.connect(func(t): heard.append(t))
 	load("res://scripts/prefs.gd").mine = {"style": "longcurly", "build": "slim", "gear": [], "hat": "none"}
-	G.join_world("127.0.0.1", "Fern", 0); await until(func(): return M.in_world and M.player.placed, 20); var P = M.player
+	var cf := OS.get_environment("CODEFILE") # the same test, joining with a code
+	if cf != "":
+		await until(func(): return FileAccess.file_exists(cf), 60); await create_timer(0.3).timeout; var t0 := Time.get_ticks_msec(); G.left.connect(func(t): print("  left: ", t))
+		G.join_code(Codes.read(FileAccess.get_file_as_string(cf)), "Fern", 0); await until(func(): return G.codes.state != "off" and G.codes.links.has(1) and G.codes.links[1].live, 40); print("  through after %d ms" % (Time.get_ticks_msec() - t0))
+	else: G.join_world("127.0.0.1", "Fern", 0)
+	await until(func(): return M.in_world and M.player.placed, 20); var P = M.player
 	ok(P.placed and G.s.front.posts.size() == 12 and M.front.is_inside_tree(), "joined, and has the war map")
 	ok(await until(func(): return G.s.members.host.get("look", {}).get("style", "") == "fade", 10), "sees how the host made themself look")
 	await until(func(): return heard.any(func(t): return t.begins_with("TANK")), 15)

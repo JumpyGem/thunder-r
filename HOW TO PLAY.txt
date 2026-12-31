@@ -7,10 +7,14 @@ because the game is not signed. Choose "More info", then "Run anyway".
 
   Host my world     You are Bramblestar, Commander. Friends can join while you are hosting.
   Play on my own    Same world and same save, but nobody can join.
-  Join              Type the host's address and the first part of a name.
+  Join              Type your friend's code (or address) and the first part of a name.
 
 FRIENDS JOINING
-Everyone needs the same version of the game. The game uses UDP port 24585. Either:
+Everyone needs the same version of the game. The easy way is a code:
+  - The host picks Host my world. A code like K7F-2QX appears, and stays under Settings.
+  - Friends type it under Join someone's world. It works while the host is hosting.
+  - Only give the code to people you know.
+Without a code, the game uses UDP port 24585. Either:
   - Everyone installs Tailscale, joins the same network, and uses the host's Tailscale address, or
   - The host forwards UDP port 24585 on their router and shares their public address.
 Allow the game through Windows Firewall when asked. The world only runs while you host, and it
