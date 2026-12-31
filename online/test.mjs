@@ -1,0 +1,20 @@
+// node test.mjs: the code service by itself
+import { serve } from "./local.mjs";
+const s = serve(8790); let bad = 0; const ok = (c, t) => { console.log(c ? "ok  " : "FAIL", t); if (!c) bad++; };
+const ask = async (p, o, raw) => { const r = await fetch("http://127.0.0.1:8790" + p, { method: "POST", body: raw ?? JSON.stringify(o) }); return [r.status, await r.json()]; };
+const [a, h] = await ask("/host", { v: "1" }); ok(a === 200 && /^[2-9A-HJKMNP-Z]{6}$/.test(h.code) && h.ice.length === 1, "a host gets a code");
+ok((await ask("/join", { code: "222222" }))[0] === 404, "a wrong code is refused"); ok((await ask("/join", { code: "../x" }))[0] === 404, "nonsense is refused");
+const [, f] = await ask("/join", { code: h.code }); ok(f.id === 2 && f.v === "1" && f.key !== h.key, "a friend gets in, and hears the version");
+let [, p] = await ask("/poll", { code: h.code, key: h.key }); ok(p.box.length === 1 && p.box[0][1].join, "the host hears about them");
+[, p] = await ask("/poll", { code: h.code, key: h.key }); ok(p.box.length === 1, "and hears again if the answer got lost");
+[, p] = await ask("/poll", { code: h.code, key: h.key, ack: p.box[0][0], out: [[1, 2, "offer"]] }); ok(p.box.length === 0 && p.got === 1, "but not after saying so");
+await ask("/poll", { code: h.code, key: h.key, out: [[1, 2, "offer"]] });
+[, p] = await ask("/poll", { code: h.code, key: f.key, out: [[1, 1, "answer"]] }); ok(p.box.length === 1 && p.box[0][1].m === "offer", "the friend gets the offer once, though it was sent twice");
+[, p] = await ask("/poll", { code: h.code, key: h.key }); ok(p.box.at(-1)[1].m === "answer" && p.box.at(-1)[1].from === 2, "the host gets the answer");
+ok((await ask("/poll", { code: h.code, key: "x" }))[0] === 403, "a stranger without the key hears nothing"); ok((await ask("/close", { code: h.code, key: f.key }))[0] === 200 && (await ask("/join", { code: h.code }))[0] === 200, "a friend cannot close it");
+ok((await ask("/host", 0, "{"))[0] === 400 && (await ask("/host", 0, "null"))[0] === 400 && (await ask("/poll", 0, "x".repeat(30000)))[0] === 413, "broken and huge requests are refused");
+for (let i = 0; i < 14; i++) await ask("/join", { code: h.code }); ok((await ask("/join", { code: h.code }))[0] === 200, "friends can keep coming back");
+await ask("/close", { code: h.code, key: h.key }); ok((await ask("/join", { code: h.code }))[0] === 404, "a closed game has no code");
+const [, h2] = await ask("/host", { code: h.code, key: h.key, v: "1" }); ok(h2.code === h.code, "the host can have the same code back");
+const [, h3] = await ask("/host", { code: h.code, key: "0".repeat(36), v: "1" }); ok(h3.code !== h.code, "nobody else can take it");
+console.log("FAILS: " + bad); s.close(); process.exit(bad ? 1 : 0);

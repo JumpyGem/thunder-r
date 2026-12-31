@@ -1,0 +1,8 @@
+{
+	"name": "thunder-r-codes",
+	"main": "worker.js",
+	"compatibility_date": "2026-12-01",
+	"durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+	"ratelimits": [{ "name": "LIMIT", "namespace_id": "24585", "simple": { "limit": 20, "period": 60 } }]
+}

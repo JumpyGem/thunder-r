@@ -192,14 +192,16 @@ func _menu() -> void:
 			menu_err.text = e if e != "" else "Your old world is set aside. Choose how to play above to start a new one."
 			if e == "": ng.b.visible = false, v)
 	label("Join someone's world", v, 21)
-	var ip := edit("Host's address, e.g. 100.64.0.2", v)
+	var ip := edit("Your friend's code, like K7F-2QX, or address" if Codes.ready_to_use() else "Host's address, e.g. 100.64.0.2", v)
 	var nm := edit("Your name's first part, e.g. Fern", v)
 	nm.max_length = 14
 	label("You join as a trainee, so Fern becomes Fernpaw.", v, 14, Color("a9b0b2"))
 	var names := D.FACTIONS.map(func(f): return f.name + (" (recommended)" if f.name == "Thunder" else ""))
 	var fo := options(names, 0, func(_i): pass, v)
 	button("Join", func():
-		if ip.text.strip_edges() == "" or nm.text.strip_edges() == "": menu_error("Enter the host's address and a name first."); return
+		if ip.text.strip_edges() == "" or nm.text.strip_edges() == "": menu_error("Enter your friend's code and a name first."); return
+		var c := Codes.read(ip.text)
+		if c != "" and Codes.ready_to_use(): menu_error("Looking for your friend's game..."); G.join_code(c, nm.text, fo.selected); return
 		menu_error("Connecting...")
 		G.join_world(ip.text.strip_edges(), nm.text, fo.selected), v)
 	menu_err = label("", v, 16, Color("ff9a7a"))
@@ -231,7 +233,7 @@ func _arena_menu() -> void:
 		if e[2] == "goal" and ar.mode > 0: continue
 		var l := label(e[0], h, 18); l.size_flags_horizontal = Control.SIZE_FILL; l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		options(e[1], int(ar[e[2]]), func(i): ar[e[2]] = i, h)
-	label("If others can join, they use Join someone's world with your address, just like your normal world.", v, 15, DIM)
+	label("If others can join, they use Join someone's world with your code, just like your normal world. The code is under Settings.", v, 15, DIM)
 	var b := row(v)
 	button("Back", func(): arena_box.queue_free(); menu.visible = true, b)
 	button("Fight!", func(): arena_box.queue_free(); _start(G.host_arena.bind(int(ar.net) == 1, Arena.GOALS[ar.goal], ar.lv, Jetsmith.ALL[ar.jet], ar.mode)), b)
@@ -272,6 +274,7 @@ func entered() -> void:
 	map_thread.start(_make_map)
 	if not Prefs.mine.is_empty() and (G.me == "host" or not G.is_host): G.act("look", {"look": Prefs.mine})
 	var m = G.m()
+	if G.is_host: G.codes.changed.connect(_code_news)
 	if G.s.has("arena"): return
 	note("Welcome back, %s." % D.full_name(m) if m.rank > 0 else "Welcome to %s, %s. Press J to see what is happening today." % [D.FACTIONS[m.fac].name, D.full_name(m)])
 
@@ -1150,6 +1153,19 @@ func _try(k: Array) -> void:
 	var a := AudioStreamPlayer.new(); a.stream = Sfx.engine("jet") if k[2] == "engine" else Sfx.get_sound(k[2]); a.volume_db = -8; a.bus = k[1]
 	add_child(a); a.play(); get_tree().create_timer(1.5).timeout.connect(a.queue_free)
 
+var told := ""
+func _code_news() -> void:
+	if G.codes.state == "on" and told != G.codes.code: told = G.codes.code; note("Friends can join with the code %s. You can find it again under Settings." % Codes.pretty(told))
+	if app == "Settings": _show()
+## The code friends type to join, on the host's Settings page.
+func _code_row() -> void:
+	var c: Codes = G.codes; var h := row(); label("Friends join with", h)
+	if c.state == "on":
+		label(Codes.pretty(c.code), h, 30, GOLD)
+		var b := button("Copy", func(): DisplayServer.clipboard_set(Codes.pretty(c.code)), h); b.pressed.connect(func(): b.text = "Copied")
+		label("Only give it to people you know. It works while you are hosting.", null, 15, DIM)
+	else: label({"asking": "Getting a code...", "down": "No code: the code service cannot be reached. Trying again."}.get(c.state, "your address (UDP port %d)" % G.PORT), h, 16, DIM)
+
 func _settings() -> void:
 	var h := row(); label("Mouse speed", h)
 	var s := HSlider.new(); s.min_value = 0.0006; s.max_value = 0.006; s.step = 0.0002; s.value = main.player.sens; s.custom_minimum_size.x = 380; s.value_changed.connect(func(v): main.player.sens = v); h.add_child(s)
@@ -1177,7 +1193,7 @@ func _settings() -> void:
 	button("Full screen on or off", func(): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN))
 	if G.is_host:
 		button("Save now", func(): G.save(); note("World saved."))
-		label("Friends connect to your address on port %d (UDP)." % G.PORT, null, 16, Color("a9b0b2"))
+		_code_row()
 	button("Back to the game", close)
 	button("Save and quit" if G.is_host else "Leave", func(): Prefs.save(main); G.close(); get_tree().quit())
 

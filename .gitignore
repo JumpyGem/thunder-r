@@ -3,3 +3,5 @@ build/
 dist/
 *.syso
 __pycache__/
+.wrangler/
+node_modules/

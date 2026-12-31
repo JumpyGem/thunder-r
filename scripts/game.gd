@@ -24,8 +24,11 @@ var save_t := 0.0
 var save_path := "user://world.save"
 var rng := RandomNumberGenerator.new()
 
+var codes := Codes.new()   # lets friends join with a short code
+
 func _ready() -> void:
-	rng.randomize()
+	rng.randomize(); add_child(codes)
+	codes.lost.connect(func(): multiplayer.multiplayer_peer = null; online = false; left.emit("The connection to the host was lost."))
 	multiplayer.peer_disconnected.connect(_peer_left)
 	multiplayer.peer_connected.connect(_steady)
 	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, _uuid(), pending_name, pending_fac))
@@ -65,7 +68,7 @@ func host_arena(net: bool, goal: int, lv: int, jet: String, mode := 0) -> String
 	if net:
 		var p := ENetMultiplayerPeer.new()
 		if p.create_server(port, 10) != OK: s = {}; return "Port %d is already in use. Is the game already hosting?" % port
-		multiplayer.multiplayer_peer = p
+		multiplayer.multiplayer_peer = p; codes.host(port)
 	online = true
 	joined.emit()
 	return ""
@@ -218,17 +221,25 @@ func host_world(net := true) -> String:
 		var p := ENetMultiplayerPeer.new()
 		var e := p.create_server(port, 10)
 		if e != OK: return "Port %d is already in use. Is the game already hosting?" % port
-		multiplayer.multiplayer_peer = p
+		multiplayer.multiplayer_peer = p; codes.host(port)
 	online = true
 	joined.emit()
 	return ""
 
-func join_world(ip: String, nm: String, fac: int) -> void:
+## With a code instead of an address.
+func join_code(c: String, nm: String, fac: int) -> void:
+	var e: String = await codes.find(c)
+	if e == "Stopped.": return
+	if e != "": left.emit(e); return
+	join_world("127.0.0.1", nm, fac, codes.port)
+
+func join_world(ip: String, nm: String, fac: int, at := port) -> void:
+	if at == port: codes.stop()
 	pending_name = nm
 	pending_fac = fac
 	is_host = false
 	var p := ENetMultiplayerPeer.new()
-	if p.create_client(ip, port) != OK: left.emit("That address does not look right."); return
+	if p.create_client(ip, at) != OK: left.emit("That address does not look right."); return
 	multiplayer.multiplayer_peer = p
 
 func new_member(id: String, prefix: String, fac: int, rank: int) -> Dictionary:
@@ -533,6 +544,7 @@ func close() -> void:
 	save()
 	online = false
 	multiplayer.multiplayer_peer = null
+	codes.stop()
 
 # ------------------------------------------------------------ rules that run on the host
 var minute := 0.0

@@ -28,3 +28,9 @@ Made with Godot 4.5.1. About 20,000 lines of GDScript in `scripts/` and about 10
 
 Every push to `main` builds the game, tries it on Windows and releases it to players. Work on a branch and open a pull request: that gets the same build and try-out, without a release.
 The launcher's picture and icon are drawn by `tools/launcher_art`: `godot --path tools/launcher_art -s go.gd`, then copy `back.jpg` to `launcher/` and `icon_new.png` to `launcher/winres/icon.png`.
+
+## Join codes
+`scripts/codes.gd` lets a friend join with a six-letter code. `online/worker.js` is the small Cloudflare service that introduces the two PCs; no game traffic passes through it. Each friend's normal ENet traffic is carried over a WebRTC data channel and handed to the game's own port on the host's PC, so joining by address works in the same world.
+- Test the service: `node online/test.mjs`. Run it on this PC only: `node online/local.mjs 8787`, then set `THUNDER_CODES=http://127.0.0.1:8787` for `tests/codes.gd`. Scripts started with `-s` never use the live service unless told to.
+- Put a change online: `npx wrangler@4 deploy` in `online`. The relay for homes that cannot connect directly needs two secrets, `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`; without them it is simply not offered. Never put them in the repository.
+- The add-on's DLL ships next to `ThunderR.exe`; `launcher/release.py` adds it to every release.
