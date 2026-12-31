@@ -4,7 +4,7 @@ extends Node
 ## The game's normal network traffic is carried across unchanged: each friend looks to the host like a player on the same PC, so friends who
 ## type an address can play in the same world. Only traffic for the game's own port is ever passed on.
 
-const SERVICE := ""          # address of our code service; empty means codes are switched off
+const SERVICE := "https://thunder-r-codes.bramblestar2022.workers.dev" # address of our code service; empty means codes are switched off
 const LETTERS := "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 const FULL := 400000         # bytes waiting to be sent before new ones are dropped, as a busy line would
 signal changed

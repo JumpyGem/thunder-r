@@ -6,7 +6,7 @@ func _init() -> void:
 	await process_frame
 	ok(Codes.read(" k7f-2qx ") == "K7F2QX" and Codes.read("K7F 2QX") == "K7F2QX", "reads a code however it is typed")
 	ok(Codes.read("100.64.0.2") == "" and Codes.read("K7F2Q") == "" and Codes.read("K7F2Q0") == "" and Codes.read("") == "", "an address is not a code")
-	ok(Codes.ready_to_use(), "the add-on is there")
+	ok(Codes.ready_to_use() and Codes.SERVICE.begins_with("https://"), "the add-on and the service address are there")
 	var a := Codes.new(); var b := Codes.new(); root.add_child(a); root.add_child(b)
 	var e: String = await b.find("222222"); ok(e.begins_with("No game has the code 222-222"), e); ok(b.state == "off" and b.links.is_empty(), "and it tidies up")
 	a.host(24999); for i in 200: await create_timer(0.05).timeout; if a.state == "on": break
